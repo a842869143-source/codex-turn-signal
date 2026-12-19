@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-turn-signal"
+dynamic = ["version"]
+description = "Read-only Codex diagnostics and replay for uncertain sends and interrupted turns"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["codex", "diagnostics", "replay", "sqlite", "offline"]
+
+[project.scripts]
+turnsignal = "turnsignal.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/a842869143-source/codex-turn-signal"
+Issues = "https://github.com/a842869143-source/codex-turn-signal/issues"
+
+[tool.setuptools]
+packages = ["turnsignal"]
+
+[tool.setuptools.dynamic]
+version = {attr = "turnsignal.__version__"}
+
+[tool.setuptools.package-data]
+turnsignal = ["examples/*.json", "web/*.js", "web/*.css", "web/*.html", "web/*.svg"]

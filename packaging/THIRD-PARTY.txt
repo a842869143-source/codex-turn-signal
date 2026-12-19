@@ -1,0 +1,16 @@
+This portable distribution includes the CPython 3.14.11 embeddable package
+for Windows x86-64, as distributed by the Python Software Foundation.
+The original archive members are extracted without modification under runtime/.
+The Turn Signal code is added in runtime/turnsignal/.
+
+Distribution and source
+https://www.python.org/downloads/release/python-31411/
+https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip
+
+SHA-256 of the input archive
+52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964
+
+See runtime/LICENSE.txt for the Python license and notices.
+Additional licensing information
+https://docs.python.org/3.14/license.html
+https://github.com/python/cpython/tree/v3.14.11/PC

@@ -1,0 +1,14 @@
+{
+  "format": "turn-signal/1",
+  "source": "example",
+  "clock": "seconds",
+  "until": 77,
+  "events": [
+    [0, "end"],
+    [9, "mark"],
+    [17, "queued"],
+    [28, "disconnect"],
+    [44, "cleared"],
+    [51, "reconnect"]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format": "turn-signal/1",
+  "source": "example",
+  "clock": "seconds",
+  "until": 91,
+  "events": [
+    [0, "turn"],
+    [4, "assistant"],
+    [16, "end"],
+    [24, "mark"],
+    [43, "queued"],
+    [52, "conflict"]
+  ]
+}

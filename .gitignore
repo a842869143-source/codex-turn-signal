@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+*.sqlite*
+*.jsonl
+*.turnsignal.json
+*.log
+test-results/
+node_modules/
+.env*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

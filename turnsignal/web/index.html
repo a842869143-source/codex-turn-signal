@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Turn Signal</title>
+  <link rel="icon" href="/signal.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/i18n.js"></script>
+  <script defer src="/graph.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button id="browse" class="icon-only mobile" data-icon="menu" data-hint="browse"></button>
+    <div class="logo"><img src="/signal.svg" alt="" width="33" height="33">Turn Signal <small>for Codex</small></div>
+    <nav class="modes" aria-label="Mode">
+      <button id="live" data-icon="radio" data-text="live"></button>
+      <button id="examples" data-icon="stack" data-text="examples"></button>
+    </nav>
+    <div class="commands">
+      <button id="open" data-hint="open" data-icon="folder" data-text="open" class="flat"></button>
+      <input type="file" hidden id="file" accept=".json,application/json">
+      <button id="language" class="flat" data-icon="world" data-text="language"></button>
+      <button id="help" class="icon-only" data-icon="help" data-hint="help"></button>
+    </div>
+  </header>
+  <div id="connection" hidden role="alert">
+    <span data-text="lost"></span><button class="flat" id="retry" data-text="retry"></button>
+  </div>
+  <div class="workspace">
+    <div id="cover" hidden></div>
+    <aside id="rail">
+      <div class="side-controls">
+        <div class="side-heading">
+          <h2 id="library"></h2>
+          <button id="names" class="icon-only" data-icon="eye" data-hint="names" hidden></button>
+          <button id="closeRail" class="icon-only mobile" data-icon="x" data-hint="close"></button>
+        </div>
+        <label class="search"><i data-icon="search"></i><input id="search" type="search" autocomplete="off" spellcheck="false"></label>
+        <div id="filters"></div>
+      </div>
+      <section id="threads"></section>
+      <div class="side-bottom">
+        <div id="poll" hidden>
+          <span id="pollText"></span>
+          <button id="pause" class="icon-only" data-hint="pause" data-icon="pause"></button>
+          <button id="refresh" class="icon-only" data-hint="refresh" data-icon="refresh"></button>
+        </div>
+        <div class="local"><i data-icon="shield"></i><div><strong data-text="local"></strong><p data-text="localSub"></p></div></div>
+      </div>
+    </aside>
+    <main id="main">
+      <div class="wrap">
+        <section id="empty" hidden>
+          <img src="/signal.svg" alt="" width="52" height="52">
+          <h1 id="emptyTitle"></h1><p id="emptyBody"></p>
+          <button class="primary" data-icon="stack" id="tryDemo" data-text="tryDemo"></button>
+        </section>
+        <article id="detail" hidden>
+          <div class="head">
+            <div class="head-copy">
+              <div id="source"></div>
+              <h1 id="heading"></h1>
+            </div>
+            <div class="actions">
+              <button id="recent" data-icon="wait" data-text="recent" data-hint="recentHint" hidden></button>
+              <button id="returnLive" data-icon="radio" data-text="returnLive" hidden></button>
+              <button id="mark" class="primary" data-icon="pin" data-text="mark" hidden></button>
+              <button id="save" data-icon="export" data-text="export"></button>
+            </div>
+          </div>
+          <p id="notice" class="notice" hidden></p>
+          <section class="console">
+            <div class="signal-head">
+              <div id="verdict" aria-live="polite"></div>
+              <div id="state"></div>
+            </div>
+            <div id="graph"></div>
+            <div class="transport">
+              <button id="play" data-icon="play" class="play icon-only" data-hint="play"></button>
+              <button id="prev" data-icon="prev" class="icon-only" data-hint="prev"></button>
+              <button id="next" data-icon="next" class="icon-only" data-hint="next"></button>
+              <span id="position"></span>
+              <input id="scrub" type="range" min="0" step="1" value="0">
+              <button id="latest" class="flat" data-icon="last" data-text="latest"></button>
+            </div>
+          </section>
+          <div class="lower">
+            <section class="panel evidence">
+              <div class="panel-title"><h2 data-text="evidence"></h2><span id="frameCount"></span></div>
+              <div id="ledger"></div>
+            </section>
+            <section class="panel advice">
+              <h2 data-text="nextStep"></h2>
+              <p id="recommendation"></p>
+              <dl id="facts"></dl>
+              <p id="context"></p>
+            </section>
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="modalTitle">
+    <div class="dialog-head"><h2 id="modalTitle"></h2><button id="close" class="icon-only" data-icon="x" data-hint="close"></button></div>
+    <section id="modalBody"></section>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="drop" data-text="drop" hidden></div>
+</body>
+</html>

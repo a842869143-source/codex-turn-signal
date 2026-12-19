@@ -1,0 +1,93 @@
+"""Loopback-only dashboard. No file serving outside a fixed asset list."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+
+from .offline import document
+
+STATIC = Path(__file__).parent / "web"
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/graph.js": ("graph.js", "text/javascript"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/i18n.js": ("i18n.js", "text/javascript"),
+    "/style.css": ("style.css", "text/css"),
+    "/signal.svg": ("signal.svg", "image/svg+xml"),
+}
+LIMIT = 65536
+CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
+class _Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def log_message(self, *args):
+        pass  # Do not log request paths, payloads or client details.
+
+    def reply(self, status, data=b"", mime="application/json"):
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def local(self):
+        return self.headers.get_all("Host") == [self.server.authority]
+
+    def do_GET(self):
+        if not self.local():
+            return self.reply(403)
+        if self.path not in ASSETS:
+            return self.reply(404)
+        file, mime = ASSETS[self.path]
+        self.reply(200, (STATIC / file).read_bytes(), mime)
+
+    def do_POST(self):
+        if "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) != 1:
+            return self.reply(400)
+        try:
+            size = int(self.headers["Content-Length"])
+            # Drain a bounded body before closing to avoid Windows resetting the response.
+            raw = self.rfile.read(min(max(0, size), LIMIT + 1))
+            if not 0 < size <= LIMIT:
+                return self.reply(413)
+            if len(raw) != size:
+                return self.reply(400)
+            if not self.local() or self.headers.get_all("Origin") != ["http://" + self.server.authority]:
+                return self.reply(403)
+            if self.path not in ("/api", "/viewer"):
+                return self.reply(404)
+            if self.headers.get_content_type() != "application/json":
+                return self.reply(415)
+            request = json.loads(raw.decode("utf-8"))
+            if self.path == "/viewer":
+                return self.reply(200, document(request).encode("utf-8"), "application/octet-stream")
+            response = self.server.monitor.handle(request)
+            self.reply(200, json.dumps(response, separators=(",", ":")).encode())
+        except (ValueError, TypeError, RecursionError, OverflowError):
+            self.reply(400, b'{"error":"invalid"}')
+
+
+class _Server(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def handle_error(self, request, client_address):
+        # Closing the browser mid-response should not produce a crash dump.
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            print("A request failed. Refresh the dashboard.", file=sys.stderr)
+
+
+def local_server(monitor, port=0):
+    server = _Server(("127.0.0.1", port), _Handler)
+    server.authority = "127.0.0.1:%d" % server.server_port
+    server.monitor = monitor
+    return server

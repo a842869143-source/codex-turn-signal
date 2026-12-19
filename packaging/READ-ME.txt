@@ -1,0 +1,41 @@
+Turn Signal for Codex  |  Windows x64
+https://github.com/a842869143-source/codex-turn-signal
+
+请先解压整个文件夹。无需安装 Python 或提供 API 密钥。
+
+  Demo.html    离线演示，双击即可查看七个模拟故障
+  Start.cmd    本机会话，默认隐藏标题，仅在本机通过浏览器查看
+  Demo.cmd     启动演示服务，支持打开已保存的 JSON 回放
+  Check.cmd    查看兼容性统计，不列出会话标题和编号
+
+已发送消息时，先选中正确的会话，点击「最近 5 分钟」核对时间。
+准备发送时，先在这里点击「发送前标记」，然后回到 Codex 里发送。
+请保持窗口打开。按 Ctrl+C 停止服务，临时标记也会清空。
+此工具不会代发、取消、批准或自动重试。请在 Codex 内核对原消息。
+连接与审批信息需要来源中有明确事件，桌面数据库无法完整提供。
+分享前请检查导出文件。时间规律仍可能有辨识度。请勿分享原始日志。
+
+Extract the entire folder. No Python installation or API key is required.
+
+  Demo.html    Open seven synthetic incidents offline
+  Start.cmd    Inspect recent sessions in your browser, titles hidden initially
+  Demo.cmd     Start the local examples and JSON viewer without reading Codex
+  Check.cmd    Show aggregate reader health without names or thread IDs
+
+Already sent your message? Select the session and use Last 5 min to compare times.
+About to send? Click Mark before sending, then send your message in Codex.
+Keep the window open. Ctrl+C stops the server and discards in-memory checkpoints.
+Turn Signal never sends, cancels, approves or retries. Verify the message in Codex.
+Desktop databases cannot show every approval or connection event.
+Review exported files before sharing. Event timing can still identify activity.
+Never post raw logs. Open HTML only from a source you trust.
+
+The server binds to 127.0.0.1. Other processes on the same machine may reach it.
+Use a trusted personal computer. Run Start.cmd --no-browser for a local URL.
+CLI example from this folder in PowerShell
+
+  .\runtime\python.exe -m turnsignal replay .\runtime\turnsignal\examples\retry.json
+
+Independent project. No affiliation with OpenAI.
+Turn Signal uses the MIT license in LICENSE.
+The bundled Python runtime retains its own license in runtime\LICENSE.txt.

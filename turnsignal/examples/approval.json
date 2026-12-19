@@ -1,0 +1,13 @@
+{
+  "format": "turn-signal/1",
+  "source": "example",
+  "clock": "seconds",
+  "until": 94,
+  "events": [
+    [0, "turn"],
+    [2, "input"],
+    [8, "tool"],
+    [13, "tool_end"],
+    [32, "approval"]
+  ]
+}

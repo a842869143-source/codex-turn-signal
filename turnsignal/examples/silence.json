@@ -1,0 +1,16 @@
+{
+  "format": "turn-signal/1",
+  "source": "example",
+  "clock": "seconds",
+  "until": 209,
+  "events": [
+    [0, "turn"],
+    [2, "input"],
+    [9, "tool"],
+    [23, "tool_end"],
+    [30, "disconnect"],
+    [55, "reconnect"],
+    [132, "disconnect"],
+    [163, "reconnect"]
+  ]
+}
