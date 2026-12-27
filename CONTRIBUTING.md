@@ -18,7 +18,9 @@ python -B -m turnsignal demo
 
 The unit suite uses synthetic SQLite databases, in-memory streams and a loopback server. It never needs an account. Run `python -B -m turnsignal replay turnsignal/examples/vanished.json` for a CLI-only check.
 
-The optional browser test uses Node.js, Playwright and a local Chromium browser. With the `playwright` package resolvable by Node and a matching browser already installed, run `node scripts/browser-test.cjs`. Set `TURN_SIGNAL_CHANNEL=msedge` for installed Edge. The test expects a `python` executable on PATH for its synthetic fixtures. `TURN_SIGNAL_PYTHON` selects another application interpreter, including the unpacked portable runtime. `TURN_SIGNAL_ARTIFACTS` can point to an existing folder for synthetic screenshots.
+The optional browser test uses Node.js, Playwright and a local Chromium browser. With the `playwright` package resolvable by Node and a matching browser already installed, run `node scripts/browser-test.cjs`. Set `TURN_SIGNAL_CHANNEL=msedge` for installed Edge. The test uses `python` from PATH by default. Set `TURN_SIGNAL_PYTHON` to test another interpreter, including the unpacked portable runtime. Set `TURN_SIGNAL_ARTIFACTS` to an existing directory to capture light and dark screenshots of synthetic examples.
+
+The browser checks cover both languages, the narrow sidebar, theme switching, playback, sorting, zoom, concurrent events and untimed traces. They also verify that the exported files omit the test conversation, that offline pages work with networking disabled and that the live viewer loads the shipped assets.
 
 ## Boundaries worth preserving
 

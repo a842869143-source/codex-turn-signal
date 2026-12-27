@@ -1,16 +1,19 @@
 # Turn Signal for Codex
 
-[简体中文](README.zh-CN.md) · [Windows x64](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-0.1.0-windows-x64.zip) · [Offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-Demo.html) · [Release notes](https://github.com/a842869143-source/codex-turn-signal/releases) · [Trace format](docs/trace-format.md)
+[简体中文](README.zh-CN.md) · [Windows x64](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip) · [Offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html) · [Release notes](https://github.com/a842869143-source/codex-turn-signal/releases) · [Trace format](docs/trace-format.md)
 
 **Codex says a send failed. Did another turn already start?**
 
 Turn Signal helps you check before retrying. It compares local records before and after a send, shows what changed in the queue, and turns the observations into a replay you can inspect without sharing a conversation. It never sends messages, approves actions or retries work.
 
-![A synthetic disconnect. The queue entry disappears, a connection returns, then a new turn and tool activity appear.](docs/images/retry.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/retry-dark.png">
+  <img src="docs/images/retry.png" alt="Simulated disconnect with a queue entry, a connection loss, a new turn and tool activity. The timeline, selected event and session state share a cursor.">
+</picture>
 
 ## Try it in a minute
 
-Download the [standalone demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-Demo.html) and open it in a browser. It contains seven synthetic incidents. It needs no account, network, server or Python installation.
+Download the [standalone demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html) and open it in a browser. It contains seven synthetic incidents. It needs no account, network, server or Python installation.
 
 Select **Retry after a disconnect**. Use the event log, timeline or left and right arrow keys to inspect three moments in the same incident.
 
@@ -22,9 +25,16 @@ Select **Retry after a disconnect**. Use the event log, timeline or left and rig
 
 The same sequence is a [small JSON file](turnsignal/examples/retry.json). A maintainer can replay a report, change one event in a synthetic copy and add a regression test. [Walk through the cases](docs/incidents.md).
 
+### Read the timeline
+
+- Select a marker or a log entry to inspect the evidence **at that event**. The purple band marks a queue interval. The striped amber band marks a disconnect. Both require recorded start and end events.
+- Press `+` or `-` to zoom around the selected event and `0` to reset. Click a numbered marker repeatedly to cycle through overlapping records, or use `←` and `→`.
+- Playback advances by event at 0.5×, 1× or 2×. Traces without timestamps show event order only. Select **Latest** to return to the last observation.
+- Press `/` to search the sidebar. The viewer follows your system appearance until you switch themes in the current tab. Open **How it works** for the full shortcut list.
+
 ## Inspect your own session
 
-**Windows x64** · Extract the **entire** [portable ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-0.1.0-windows-x64.zip) and open `Start.cmd`. Use `Demo.cmd` to inspect trace files without reading Codex, or `Check.cmd` for aggregate compatibility information. The portable build includes Python. Its launch scripts are unsigned. Check the [published SHA-256 values](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/SHA256SUMS.txt) against the downloaded files.
+**Windows x64** · Extract the **entire** [portable ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip) and open `Start.cmd`. Use `Demo.cmd` to inspect trace files without reading Codex, or `Check.cmd` for aggregate compatibility information. The portable build includes Python. Its launch scripts are unsigned. Check the [published SHA-256 values](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/SHA256SUMS.txt) against the downloaded files.
 
 **From source** · Use Python 3.10 or newer with SQLite. The application has no third-party Python or JavaScript runtime dependencies. Run these commands from the repository root.
 

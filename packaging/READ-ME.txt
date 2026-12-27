@@ -10,6 +10,8 @@ https://github.com/a842869143-source/codex-turn-signal
 
 已发送消息时，先选中正确的会话，点击「最近 5 分钟」核对时间。
 准备发送时，先在这里点击「发送前标记」，然后回到 Codex 里发送。
+点击时间线或事件记录查看当时的判断，用 +、- 放大或缩小，按 0 还原。
+带数字的标记可反复点击。点击「最新」返回末条记录。右上角可切换深浅外观。
 请保持窗口打开。按 Ctrl+C 停止服务，临时标记也会清空。
 此工具不会代发、取消、批准或自动重试。请在 Codex 内核对原消息。
 连接与审批信息需要来源中有明确事件，桌面数据库无法完整提供。
@@ -24,6 +26,9 @@ Extract the entire folder. No Python installation or API key is required.
 
 Already sent your message? Select the session and use Last 5 min to compare times.
 About to send? Click Mark before sending, then send your message in Codex.
+Select an event, use + or - to zoom and press 0 to reset the timeline.
+Click a numbered marker to cycle through nearby events. Select Latest to return.
+The top bar includes the theme switch and a shortcut guide.
 Keep the window open. Ctrl+C stops the server and discards in-memory checkpoints.
 Turn Signal never sends, cancels, approves or retries. Verify the message in Codex.
 Desktop databases cannot show every approval or connection event.

@@ -2,10 +2,28 @@
 
 const offline = typeof bundled !== "undefined";
 const paths = {
+  fold:"M4 3.75h16q1.5 0 1.5 1.5v13.5q0 1.5-1.5 1.5H4q-1.5 0-1.5-1.5V5.25q0-1.5 1.5-1.5ZM9 4v16m7-11-3 3 3 3",
+  unfold:"M4 3.75h16q1.5 0 1.5 1.5v13.5q0 1.5-1.5 1.5H4q-1.5 0-1.5-1.5V5.25q0-1.5 1.5-1.5ZM9 4v16m5-11 3 3-3 3",
+  right:"m9 6 6 6-6 6", plus:"M5 12h14M12 5v14", minus:"M5 12h14",
+  info:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.3",
+  moon:"M21 14.6A9.4 9.4 0 0 1 9.4 3a9.5 9.5 0 1 0 11.6 11.6Z",
+  sun:"M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1.8v2m0 16.4v2m10.2-10.2h-2M3.8 12h-2M4.8 4.8l1.5 1.5m11.4 11.4 1.5 1.5m0-14.4-1.5 1.5M6.3 17.7l-1.5 1.5",
+  translate:"M2 5h12M8 2v3M5 9q2 4 6 6M12 5q-1 8-9 13m9 3 5-13 5 13m-8.5-4h7",
+  up:"M4 6h9m-9 5h6m-6 5h3M17 19V5m-4 4 4-4 4 4",
+  down:"M4 6h9m-9 5h6m-6 5h3M17 5v14m-4-4 4 4 4-4",
+  offline:"M4 4l16 16M2 8a15 15 0 0 1 4-2m4-.9A16.5 16.5 0 0 1 22 8M5.5 12a10.5 10.5 0 0 1 4.4-1.8m5-.1a11 11 0 0 1 3.6 1.9M9 16a5.5 5.5 0 0 1 6 0M12 20h.01",
+  turns:"M4 4v8q0 4 4 4h12m-5-5 5 5-5 5",
+  send:"M3 4 22 12 3 20l3-8-3-8Zm3 8h16",
+  chat:"M5 4h14q2.2 0 2.2 2.2v8.6Q21.2 17 19 17h-9L4 21v-4.25q-1.2-.6-1.2-2V6.2Q2.8 4 5 4Zm2.5 5h9m-9 4h6",
+  gauge:"M3.7 18a9.5 9.5 0 1 1 16.6 0H3.7ZM12 14l4.4-5M5 12h1M9 7l.5.8",
+  empty:"M6 7h12l3 7v4q0 2-2 2H5q-2 0-2-2v-4l3-7ZM3 14h5l1.5 2h5l1.5-2h5M9 3h6",
+  rewind:"M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
+  signal:"M2 13h4l3-9 5 16 3-9h5",
+  clockback:"M12 7v5l3 2M3.2 9a9 9 0 1 1 .5 7M3 4v6h6",
+  capture:"M12 1v5m0 12v5M1 12h5m12 0h5M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   radio:"M3.5 5a11 11 0 0 0 0 14M7 8a6 6 0 0 0 0 8M17 8a6 6 0 0 1 0 8M20.5 5a11 11 0 0 1 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
-  menu:"M4 6h16M4 12h16M4 18h16", stack:"m2 8 10-5 10 5-10 5zM3 12l9 5 9-5M3 16l9 5 9-5",
+  stack:"m2 8 10-5 10 5-10 5zM3 12l9 5 9-5M3 16l9 5 9-5",
   folder:"M3 8V5a2 2 0 0 1 2-2h5l3 3h7v3M2 10h20l-3 10H5z",
-  world:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20",
   help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3M12 17h.01",
   x:"M6 6l12 12M6 18 18 6", eye:"M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   hide:"M3 3l18 18M5 8l-3 4q6 9 13 6M9 5q7-2 13 7l-3 4M10 10a3 3 0 0 0 4 4",
@@ -20,7 +38,7 @@ const paths = {
   queue:"M3 6h18M3 12h12M3 18h8M19 15v6M16 18h6",
   link:"M9 7l3-3a5 5 0 0 1 7 7l-3 3m-1 3-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8",
   terminal:"M4 6l6 6-6 6M13 18h7", copy:"M8 8h13v13H8ZM16 5V3H3v13h2",
-  arrow:"M4 12h15m-5-5 5 5-5 5", file:"M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5",
+  file:"M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5",
 };
 
 const $ = id => document.getElementById(id);
@@ -62,6 +80,7 @@ function translate() {
   document.querySelectorAll("[data-icon], [data-text]").forEach(n => label(n,n.dataset.text,n.dataset.icon));
   document.querySelectorAll("[data-hint]").forEach(n => hint(n,n.dataset.hint));
   hint($("scrub"),"scrub");
+  hint($("latest"),"latest");
 }
 const pad = n => String(n).padStart(2, "0");
 const duration = t => (t >= 3600 ? Math.floor(t/3600)+":" : "") + pad(Math.floor(t/60)%60) + ":" + pad(t%60);
@@ -127,6 +146,51 @@ function describe(f) {
   return ["title_"+f.state, f.state === "quiet" && f.waiting_after_reconnect ? "quietLink" : f.state];
 }
 
+const colorScheme = matchMedia("(prefers-color-scheme: dark)");
+const drawer = matchMedia("(max-width: 880px)");
+let zoom = 1, oldest = false, speed = 1;
+function syncTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  label($("theme"),null,dark ? "sun" : "moon");
+  hint($("theme"),dark ? "light" : "dark");
+}
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  syncTheme();
+}
+function syncOrder() {
+  label($("order"),oldest ? "oldest" : "newest",oldest ? "up" : "down");
+}
+function setZoom(n) {
+  zoom = Math.max(1,Math.min(n,16));
+  renderGraph();
+}
+function renderGraph() {
+  if (!view?.detail) return;
+  const {trace, frames} = view.detail;
+  const limit = trace.until > 0 ? Math.max(1, 2**Math.min(4,Math.floor(Math.log2(trace.until)))) : 1;
+  zoom = Math.min(limit, zoom);
+  $("tip").hidden = true;
+  $("fit").textContent = zoom+"×";
+  $("less").disabled = $("fit").disabled = zoom === 1;
+  $("more").disabled = zoom === limit;
+  drawGraph($("graph"),trace,frames,cursor,jump,text,format,zoom,$("tip"));
+}
+function refreshChrome() {
+  syncTheme();
+  syncOrder();
+  label($("closeRail"),null,drawer.matches ? "x" : "fold");
+  hint($("closeRail"),drawer.matches ? "close" : "collapse");
+}
+function tone(f) {
+  return uncertain(f) ? "gold" : severity(f.state);
+}
+function caseIcon(r) {
+  const examples = {retry:"rewind", silence:"pulse", blocked:"queue", approval:"shield",
+    vanished:"help", limit:"gauge", "same-turn":"chat"};
+  return isDemo() ? examples[r.key] : isLive() ? "chat" : "file";
+}
+
 function localTime(epoch) {
   if (!epoch) return "";
   const d = new Date(epoch*1000);
@@ -137,11 +201,11 @@ function renderRail() {
   const live = isLive();
   $("live").setAttribute("aria-pressed", live);
   $("examples").setAttribute("aria-pressed", isDemo());
-  $("open").setAttribute("aria-pressed", !live && !isDemo());
   $("open").hidden = offline;
-  $("live").hidden = offline;
+  $("live").hidden = offline || demoOnly;
   $("examples").hidden = offline && !isDemo();
-  document.querySelector(".modes").hidden = offline && !isDemo();
+  document.querySelector(".modes").hidden = offline || demoOnly;
+  document.querySelector(".modes").setAttribute("aria-label",text("source"));
   $("library").replaceChildren(text(live ? "sessions" : isDemo() ? "scenarios" : "imports"),
                              el("small","count",view.rows.length));
   $("names").hidden = !live;
@@ -167,7 +231,8 @@ function renderRail() {
     const f = r.final;
     if (filter === "attention" && !needsReview(r)) continue;
     if (filter === "marked" && !r.marked) continue;
-    if (!(title(r)+" "+text("st_"+f.state)).toLowerCase().includes(q)) continue;
+    const status = uncertain(f) ? "r_unconfirmed" : "st_"+f.state;
+    if (!(title(r)+" "+text(status)).toLowerCase().includes(q)) continue;
     const n = button("thread",null,null,() => {
       closeRail();
       if (live || isDemo()) load({selected:r.key});
@@ -175,26 +240,35 @@ function renderRail() {
     });
     n.dataset.key = r.key;
     n.setAttribute("aria-current", r.key === view.selected);
-    const glyph = el("i","glyph "+(uncertain(f) ? "gold" : severity(f.state)));
-    glyph.append(icon(uncertain(f) ? "help" : stateIcon(f.state)));
+    const glyph = el("i","glyph");
+    glyph.append(icon(caseIcon(r)));
     const copy = el("div","thread-copy");
     const name = el("strong","",title(r));
     name.title = title(r);
     const meta = el("div","thread-meta");
     const stamp = live ? localTime(r.updated) : (view.mode === "examples" ? duration(f.t) : "");
-    const status = uncertain(f) ? "r_unconfirmed" : "st_"+f.state;
-    meta.append(el("span","",text(status)),el("time","",stamp));
+    meta.append(el("i","status-dot "+tone(f)),el("span","",text(status)),el("time","",stamp));
     copy.append(name,meta);
     n.append(glyph,copy);
     if (r.marked) n.append(icon("pin"));
     items.push(n);
   }
   list.replaceChildren(...items);
-  if (!items.length) list.append(el("p","no-results",text("noMatch")));
+  if (!items.length && view.rows.length) {
+    const empty = el("div","no-results",text(isDemo() ? "noCases" : "noMatch"));
+    empty.append(button("flat","clearSearch",null,()=>{
+      $("search").value="";
+      filter="all";
+      renderRail();
+      $("search").focus();
+    }));
+    list.append(empty);
+  }
   list.scrollTop = oldScroll;
   if (focused) items.find(n=>n.dataset.key===focused)?.focus({preventScroll:true});
   $("poll").hidden = !live;
   $("pollText").textContent = text(paused ? "paused" : "auto");
+  $("poll").classList.toggle("paused",paused);
   label($("pause"),null,paused ? "play" : "pause");
   hint($("pause"),paused ? "resume" : "pause");
 }
@@ -203,7 +277,10 @@ function render() {
   renderRail();
   $("empty").hidden = !!view.detail;
   $("detail").hidden = !view.detail;
+  $("save").hidden = !view.detail;
   if (!view.detail) {
+    label($("source"),"actual","radio");
+    $("heading").textContent = $("heading").title = text("sessions");
     $("emptyTitle").textContent = text(view.problem ? "unavailable" : "emptyTitle");
     $("emptyBody").textContent = text(view.problem ? "unavailableText" : "emptyBody");
     return;
@@ -212,13 +289,14 @@ function render() {
   const localReview = !isLive() && r.key === "recent";
   const origin = isLive() ? "actual" : isDemo() ? "sim" : localReview ? "reviewMode" : "imported";
   $("recent").hidden = !isLive();
-  $("returnLive").hidden = !localReview;
+  $("returnLive").hidden = isDemo() || isLive() || offline;
+  label($("returnLive"),demoOnly ? "backExamples" : "returnLive",demoOnly ? "stack" : "radio");
   label($("source"),origin,isLive() ? "radio" : isDemo() ? "stack" : "file");
   if (localReview) $("source").append(el("span","",localTime(r.captured)));
-  $("heading").textContent = title(r);
+  $("heading").textContent = $("heading").title = title(r);
   $("mark").hidden = !isLive();
   label($("mark"),r.marked ? "clear" : "mark", r.marked ? "x" : "pin");
-  $("mark").classList.toggle("primary",!r.marked);
+  $("mark").classList.toggle("marked",!!r.marked);
   $("mark").title = text(r.marked ? "clear" : "markHint");
   renderFrame();
 }
@@ -227,84 +305,127 @@ function renderFrame() {
   const {trace, frames} = view.detail;
   const f = frames[cursor], r = row();
   const [headline, advice] = describe(f);
-  const source = trace.source;
   const limited = r.missing?.length;
-  const notice = cursor < last() ? "past" : isLive() && paused ? "pollHint" :
-    view.problem === "moved" ? "moved" : limited ? "partial" :
-    isLive() && r.marked && f.state === "incomplete" ? "remaining" : null;
-  $("notice").hidden = !notice;
+  const past = cursor < last();
+  const warning = view.problem === "moved" ? "moved" : limited ? "partial" :
+    isLive() && r.marked && f.state === "incomplete" ? "remaining" :
+    isLive() && paused ? "pollHint" : null;
   const missing = {queue:text("queue"),goals:text("goal"),history:text("phase")};
-  $("notice").textContent = notice ? text(notice)+(notice === "partial" ?
+  const note = $("notice");
+  note.hidden = !warning;
+  note.textContent = warning ? text(warning)+(warning === "partial" ?
     " · "+r.missing.map(s=>missing[s]).join(" / ") : "") : "";
-  const review = source === "history";
-  $("verdict").replaceChildren(el("h2","",f.state === "history" ? counts(f) : text(headline)),
-    el("p","",text(review ? "reviewHint" : f.receipt.startsWith("new_") ? "newTurnHint" :
-      f.receipt === "none" ? "r_none" : "hold")));
-  const badge = el("div","badge "+severity(f.state));
-  badge.append(icon(stateIcon(f.state)),text("st_"+f.state));
-  $("state").replaceChildren(badge);
-  if (f.silence !== null && f.phase === "running") {
-    $("state").append(el("span","ago",text("last")+"  "+duration(f.silence)));
+  $("timeNote").hidden = !past;
+  $("timeNote").textContent = text("activeView");
+  $("timeNote").title = text("past");
+  const review = trace.source === "history";
+  const verdict = f.state === "history" ? counts(f) : text(headline);
+  const tip = text("why_"+advice);
+  if ($("result").textContent !== verdict) $("result").textContent = verdict;
+  if ($("recommendation").textContent !== tip) $("recommendation").textContent = tip;
+  const sign = uncertain(f) ? "help" : f.state === "running" ? "signal" :
+    f.state === "quiet" ? "wait" : f.state === "history" ? "clockback" : stateIcon(f.state);
+  $("signature").className = tone(f);
+  $("signature").replaceChildren(icon(sign));
+  $("state").className = "badge "+severity(f.state);
+  const quiet = f.state === "quiet" && f.silence !== null;
+  const summary = quiet ? text("quietFor")+" "+duration(f.silence) : text("st_"+f.state);
+  $("state").replaceChildren(el("i","status-dot"),summary);
+  // The badge should add context, not repeat the headline.
+  $("state").hidden = uncertain(f) || (!quiet && (headline === "title_"+f.state || f.state === "queued"));
+  $("timelineTitle").textContent = text(trace.clock === "steps" ? "stepAxis" : "timeline");
+  if (isLive()) {
+    $("pollText").textContent = text(paused ? "paused" : past ? "pastPoll" : "auto");
+    $("poll").classList.toggle("paused",paused || past);
   }
-  drawGraph($("graph"),trace,frames,cursor,jump,text,format);
-  $("position").textContent = format(f.t)+" / "+format(trace.until);
+  renderGraph();
+  $("position").replaceChildren(el("b","",format(f.t)), el("span","","/"), el("span","total",format(trace.until)));
+  $("position").classList.toggle("long",format(trace.until).length > 6);
   $("scrub").max = last();
   $("scrub").value = cursor;
+  $("scrub").disabled = !last();
+  $("scrub").style.setProperty("--played",(last() ? 100*cursor/last() : 0)+"%");
   $("scrub").setAttribute("aria-valuetext",format(f.t)+" "+text("ev_"+f.kind));
   $("prev").disabled = cursor === 0;
-  $("next").disabled = cursor === last();
-  $("latest").disabled = cursor === last();
+  $("next").disabled = $("latest").disabled = !past;
+  $("play").disabled = $("speed").disabled = !last();
   const disconnected = !$("connection").hidden;
-  $("mark").disabled = disconnected || (!r.marked && (!!limited || paused || cursor !== last()));
+  $("mark").disabled = disconnected || (!r.marked && (!!limited || paused || past));
   $("recent").disabled = disconnected;
-  $("recommendation").textContent = text("why_"+advice);
   const bits = review ? [["inputCount",f.inputs],["turnCount",f.turns]] : [
     ["checkpoint", text("r_"+f.receipt)],
     ["phase",text(f.phase === "running" ? "phaseRunning" : "st_"+f.phase)],
     ["queue",f.queued ? text("yes") : text("noneSeen")],
   ];
   if (f.network) bits.push(["linkState",text("ev_"+f.network)]);
+  if (f.silence !== null && f.phase === "running") bits.push(["elapsed",duration(f.silence)]);
   if (f.goal) bits.push(["goal",text("yes")]);
   if (trace.clock === "steps") bits.push(["source",text("untimed")]);
+  $("stamp").textContent = format(f.t);
   $("facts").replaceChildren();
   for (const [key,value] of bits) {
-    $("facts").append(el("dt","",text(key)),el("dd","",value));
+    const term = el("dt","",text(key));
+    const val = el("dd",key,String(value));
+    if (key === "checkpoint" && f.receipt !== "none") val.classList.add(tone(f));
+    $("facts").append(term,val);
   }
-  const note = review ? (r.captured ? "localReviewNote" : "reviewNote") : source === "example" ? "sampleHint" : isLive() && !r.marked ? "markHint" : "dataTerms";
+  const context = review ? (r.captured ? "localReviewNote" : "reviewNote") : trace.source === "example" ?
+    "sampleHint" : isLive() && !r.marked ? "markHint" : "dataTerms";
   const tail = trace.events.some(e=>e[1]==="tail");
   const limits = isLive() && !r.marked ? " "+text("dataTerms") : "";
-  $("context").textContent = (tail ? text("tail")+" " : "") + text(note) + limits;
+  $("context").textContent = (tail ? text("tail")+" " : "") + text(context) + limits;
   renderLog();
 }
+
+const eventIcons = {
+  mark:"pin", disconnect:"offline", reconnect:"link", queued:"queue", cleared:"queue",
+  end:"ok", conflict:"alert", input:"receipt", snapshot:"capture", approval:"shield",
+  tool:"terminal", tool_end:"terminal", edit:"file", question:"help", gap:"alert",
+  turn:"turns", quota:"gauge", error:"alert", assistant:"chat", window:"clockback",
+};
+function eventRow(f, i, trace, captured) {
+  const n = button("event",null,null,() => jump(i));
+  const when = captured ? new Date((captured - trace.until + f.t)*1000) : null;
+  const stamp = when ? [when.getHours(),when.getMinutes(),when.getSeconds()].map(pad).join(":") : format(f.t);
+  const mark = el("i","log-icon "+signalLane(f.kind));
+  mark.append(icon(eventIcons[f.kind] || "pulse"));
+  n.append(el("time","",stamp),mark,el("span","",text("ev_"+f.kind)));
+  if (f.state !== "history") {
+    const status = el("small",severity(f.state));
+    status.append(el("i","status-dot"),text("st_"+f.state));
+    n.append(status);
+  }
+  return n;
+}
+
+let logCache;
 function renderLog() {
-  const frames = view.detail.frames;
+  const {frames,trace} = view.detail;
   $("frameCount").textContent = (cursor+1)+" / "+frames.length;
-  const nodes = [];
   const ledger = $("ledger");
   const focus = ledger.contains(document.activeElement);
-  const oldScroll = ledger.scrollTop;
-  const captured = row().captured;
-  const glyphs = {mark:"pin", disconnect:"link", reconnect:"link", queued:"queue",
-    end:"ok", conflict:"alert", input:"receipt", snapshot:"wait", approval:"shield",
-    tool:"terminal", tool_end:"terminal", edit:"file", question:"help", gap:"alert"};
-  for (let i = frames.length-1; i >= 0; i--) {
-    const f = frames[i];
-    const n = button("event",null,null,() => jump(i));
-    n.setAttribute("aria-current", i === cursor);
-    n.classList.toggle("future",i>cursor);
-    const when = captured ? new Date((captured - view.detail.trace.until + f.t)*1000) : null;
-    const stamp = when ? [when.getHours(),when.getMinutes(),when.getSeconds()].map(pad).join(":") : format(f.t);
-    n.append(el("time","",stamp),icon(glyphs[f.kind] || "pulse"),
-      el("span","",text("ev_"+f.kind)),el("small","",text("st_"+f.state)));
-    nodes.push(n);
+  if (frames !== logCache?.frames || logCache.lang !== lang || logCache.oldest !== oldest) {
+    const oldScroll = ledger.scrollTop;
+    const captured = row().captured;
+    const nodes = frames.map((f,i)=>eventRow(f,i,trace,captured));
+    logCache = {frames,lang,oldest,nodes};
+    ledger.replaceChildren(...(oldest ? nodes : [...nodes].reverse()));
+    ledger.scrollTop = oldScroll;
   }
-  ledger.replaceChildren(...nodes);
-  const active = nodes[last()-cursor];
+  // During playback only update rows crossed by the cursor.
+  const {nodes,previous} = logCache;
+  const low = previous === undefined ? 0 : Math.min(previous,cursor);
+  const high = previous === undefined ? last() : Math.max(previous,cursor);
+  for (let i=low; i<=high; i++) {
+    nodes[i].setAttribute("aria-current",i===cursor);
+    nodes[i].classList.toggle("future",i>cursor);
+  }
+  logCache.previous = cursor;
+  const active = nodes[cursor];
   if (focus) active.focus({preventScroll:true});
-  ledger.scrollTop = oldScroll;
   const d = active.getBoundingClientRect().top - ledger.getBoundingClientRect().top;
-  if (d < 0 || d + active.offsetHeight > ledger.clientHeight) {
-    ledger.scrollTop += d - ledger.clientHeight/2;
+  if (d < -1 || d + active.offsetHeight > ledger.clientHeight+1) {
+    ledger.scrollTop += d - (ledger.clientHeight - active.offsetHeight)/2;
   }
 }
 
@@ -321,6 +442,7 @@ function jump(index, keepPlaying=false) {
   renderFrame();
 }
 function play() {
+  if (!last()) return;
   if (playing) return stop();
   if (cursor === last()) jump(0);
   label($("play"),null,"pause");
@@ -328,7 +450,7 @@ function play() {
   playing = setInterval(() => {
     jump(cursor+1,true);
     if (cursor === last()) stop();
-  },900);
+  },900/speed);
 }
 function submit(url, request) {
   return fetch(url, {
@@ -378,6 +500,7 @@ async function load(changes={}, auto=false) {
     view = data;
     cursor = view.detail ? last() : 0;
     if (changed) {
+      zoom = 1;
       $("main").scrollTop = 0;
       $("ledger").scrollTop = 0;
     }
@@ -474,17 +597,62 @@ async function importFile(file) {
     toast("import-error");
   }
 }
-function closeRail() {
-  $("rail").classList.remove("visible");
-  $("cover").hidden = true;
+function setRail(open, moveFocus=true) {
+  const mobile = drawer.matches;
+  const overlay = mobile && open;
+  document.body.classList.toggle("rail-closed",!mobile && !open);
+  $("rail").classList.toggle("visible",overlay);
+  $("rail").inert = !open;
+  $("cover").hidden = !overlay;
+  $("workspace").inert = overlay;
+  $("browse").setAttribute("aria-expanded",open);
+  if (moveFocus) {
+    if (open) {
+      ($("search").parentElement.hidden ? $("closeRail") : $("search")).focus();
+    } else {
+      $("browse").focus({preventScroll:true});
+    }
+  }
 }
+function closeRail() {
+  if (drawer.matches && $("rail").classList.contains("visible")) setRail(false);
+}
+drawer.addEventListener("change",()=>{
+  setRail(!drawer.matches,false);
+  refreshChrome();
+});
+setTheme(colorScheme.matches);
+colorScheme.addEventListener("change",e=>{
+  if (!document.documentElement.hasAttribute("data-manual")) setTheme(e.matches);
+});
+$("theme").onclick = () => {
+  document.documentElement.dataset.manual = "";
+  setTheme(document.documentElement.dataset.theme !== "dark");
+};
+$("order").onclick = () => {
+  oldest = !oldest;
+  syncOrder();
+  renderLog();
+};
+$("less").onclick = () => setZoom(zoom/2);
+$("more").onclick = () => setZoom(zoom*2);
+$("fit").onclick = () => setZoom(1);
+$("speed").onclick = () => {
+  speed = speed === 1 ? 2 : speed === 2 ? .5 : 1;
+  $("speed").textContent = speed+"×";
+  if (playing) {
+    stop();
+    play();
+  }
+};
+
 
 $("live").onclick = $("returnLive").onclick = () =>
-  demoOnly ? toast("noMobileLive") : load({mode:"live",selected:previousLive});
+  demoOnly ? load({mode:"examples"}) : load({mode:"live",selected:previousLive});
 $("recent").onclick = () => load({op:"recent",selected:row().key});
 $("examples").onclick = $("tryDemo").onclick = () => load({mode:"examples"});
-$("browse").onclick = () => { $("rail").classList.add("visible"); $("cover").hidden=false; };
-$("closeRail").onclick = $("cover").onclick = closeRail;
+$("browse").onclick = () => setRail(true);
+$("closeRail").onclick = $("cover").onclick = () => setRail(false);
 $("prev").onclick = () => jump(cursor-1);
 $("next").onclick = () => jump(cursor+1);
 $("latest").onclick = () => jump(last());
@@ -496,7 +664,18 @@ $("save").onclick = exportTrace;
 $("close").onclick = () => $("dialog").close();
 $("help").onclick = () => {
   const body = modal("help");
-  for (const k of offline ? ["offlineHelp","help2","help4"] : ["help1","help5","help2","help3","help4"]) body.append(el("p","",text(k)));
+  const paragraphs = offline ? ["offlineHelp","help2","stepPlayback"] :
+    demoOnly ? ["help2","stepPlayback","help4"] : ["help5","help1","help2","help3","stepPlayback"];
+  for (const k of paragraphs) body.append(el("p","",text(k)));
+  const keys = el("dl","shortcuts");
+  const bindings = [["keyStep","←","→"],["keyBounds","Home","End"],["keyPlay","Space"],["keyZoom","+","−","0"]];
+  if (!$("search").parentElement.hidden) bindings.push(["keyFind","/"]);
+  body.append(el("h3","",text("keys")), keys);
+  for (const [name,...items] of bindings) {
+    const terms = el("dd");
+    for (const key of items) terms.append(el("kbd","",key));
+    keys.append(el("dt","",text(name)),terms);
+  }
 };
 $("retry").onclick = () => load();
 $("refresh").onclick = () => load();
@@ -519,18 +698,36 @@ $("search").oninput = () => renderRail();
 $("language").onclick = () => {
   lang=1-lang;
   translate();
+  refreshChrome();
   stop();
   if (view) render();
 };
 document.addEventListener("keydown",e => {
-  if (e.key === "Escape") closeRail();
-  if (!view?.detail || $("dialog").open || e.altKey || e.ctrlKey || e.metaKey ||
-      e.target.matches("input,textarea,select")) return;
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-    e.preventDefault();jump(cursor+(e.key==="ArrowLeft"?-1:1));
+  if ($("dialog").open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  if (e.key === "Escape") {
+    if (e.target === $("search") && $("search").value) return;
+    closeRail();
+    return;
   }
-  if (e.code === "Space" && !e.target.closest("button")) {
-    e.preventDefault();play();
+  if (e.target.matches("input,textarea,select")) return;
+  if (e.key === "/" && !$("search").parentElement.hidden) {
+    e.preventDefault();
+    setRail(true);
+    return;
+  }
+  if (!view?.detail || !$("cover").hidden) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    jump(cursor+(e.key==="ArrowLeft"?-1:1));
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    jump(e.key === "Home" ? 0 : last());
+  } else if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "0") {
+    e.preventDefault();
+    setZoom(e.key === "0" ? 1 : zoom*(e.key === "-" ? .5 : 2));
+  } else if (e.code === "Space" && !e.target.closest("button") && last()) {
+    e.preventDefault();
+    if (!e.repeat) play();
   }
 });
 document.addEventListener("dragover",e => {
@@ -542,10 +739,10 @@ document.addEventListener("drop",e=>{
   e.preventDefault();$("drop").hidden=true;
   if (!offline && !$("dialog").open) importFile(e.dataTransfer.files[0]);
 });
-new ResizeObserver(()=>{
-  if (view?.detail) drawGraph($("graph"),view.detail.trace,view.detail.frames,cursor,jump,text,format);
-}).observe($("graph"));
+new ResizeObserver(renderGraph).observe($("graph"));
 translate();
+refreshChrome();
+setRail(!drawer.matches,false);
 load();
 if (!offline) setInterval(()=>{
   if (isLive() && !paused && !playing && !$("dialog").open &&

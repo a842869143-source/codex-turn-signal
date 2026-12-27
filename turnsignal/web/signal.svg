@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <rect width="48" height="48" rx="13" fill="#315bdb"/>
-  <g stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M10 31h6c10 0 7-17 17-17h3"/>
-    <path d="m30 8 6 6-6 6"/>
-  </g>
-  <circle cx="35" cy="32" r="5" fill="#70f1d1"/>
-  <circle cx="12" cy="14" r="4" fill="#fff"/>
+  <defs>
+    <linearGradient id="iris" x1="7" y1="1" x2="39" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9181ff"/>
+      <stop offset=".55" stop-color="#6b54ed"/>
+      <stop offset="1" stop-color="#5133cd"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="47" height="47" rx="13" fill="url(#iris)" stroke="#6446d6" stroke-opacity=".45"/>
+  <path d="M9 26h5l5-13 8.2 22 5-13H39" stroke="white" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

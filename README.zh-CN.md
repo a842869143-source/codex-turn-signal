@@ -1,16 +1,19 @@
 # Turn Signal for Codex
 
-[English](README.md) · [Windows x64 便携版](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-0.1.0-windows-x64.zip) · [离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-Demo.html) · [发行记录](https://github.com/a842869143-source/codex-turn-signal/releases) · [回放格式](docs/trace-format.md)
+[English](README.md) · [Windows x64 便携版](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip) · [离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html) · [发行记录](https://github.com/a842869143-source/codex-turn-signal/releases) · [回放格式](docs/trace-format.md)
 
 **Codex 提示发送失败，刚才的任务会不会已经开始了？**
 
 Turn Signal 帮你在点重试之前核对这件事。它记录队列、输入、回合和工具活动的变化，把可能重复执行的情况标出来。发生故障时，还可以把关键事件导出成别人能逐步查看的回放，无需公开对话原文。工具不会代发消息、批准操作或自动重试。
 
-![模拟故障中最后一项工具活动发生在第 23 秒。随后两次重连，任务没有进一步活动记录。](docs/images/quiet-zh.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/retry-zh-dark.png">
+  <img src="docs/images/retry-zh.png" alt="断线后提示重试的模拟回放。上方显示判断和核对建议，时间线标出排队、断线、新回合和工具活动。">
+</picture>
 
 ## 先试一次
 
-下载[单文件离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-Demo.html)，双击打开。内置 7 个模拟案例，不读取本机 Codex，无需账号、联网或 Python 环境。
+下载[单文件离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html)，双击打开。内置 7 个模拟案例，不读取本机 Codex，无需账号、联网或 Python 环境。
 
 选中「断线后提示重试」，在事件列表中依次点击下面三个时刻。也可以使用左右方向键逐步回放。
 
@@ -22,9 +25,25 @@ Turn Signal 帮你在点重试之前核对这件事。它记录队列、输入�
 
 同一段回放的[原始示例 JSON](turnsignal/examples/retry.json)只有事件类别和相对时间。维护者可以改动一个事件，验证判断是否随之改变，再补成回归测试。[更多示例与设计依据](docs/incidents.md)。
 
+### 查看时间线
+
+- 点击时间线标记或事件行，查看**当时**的判断。紫色区间表示排队，橙色斜纹表示断线。只有同时记录到起点和终点时才会画出区间。
+- 用 `+` 和 `-` 放大或缩小当前位置，按 `0` 看全程。带数字的标记包含多条记录，反复点击可逐条查看。也可用 `←` 和 `→` 前后移动。
+- 回放按事件逐条进行。点击倍速切换 0.5×、1× 和 2×。没有时间戳时，横轴只显示事件顺序。点击「最新」返回末条记录。
+- 按 `/` 搜索侧栏。界面初始跟随系统配色，可以在右上角切换当前页面的浅色和深色外观。「使用说明」里有完整快捷键。
+
+<details>
+<summary>另一个例子 · 恢复连接后，任务有新进展吗？</summary>
+
+最后一次工具活动发生在 00:23。随后两次重连，直到 03:29 仍未看到新的进展。界面显示已静默 03:06，这时需要回到 Codex 核对当前回合。
+
+![重连后仍无进展的模拟案例](docs/images/quiet-zh.png)
+
+</details>
+
 ## 使用自己的会话
 
-完整解压 [Windows x64 便携包](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/Turn-Signal-0.1.0-windows-x64.zip)，双击 `Start.cmd`。浏览器会打开本机页面。请保留启动窗口，按 **Ctrl+C** 可以停止服务并清空临时标记。便携包自带 Python，启动脚本未签名。可用 `Get-FileHash` 对照[发行文件的 SHA-256](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.1.0/SHA256SUMS.txt)。
+完整解压 [Windows x64 便携包](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip)，双击 `Start.cmd`。浏览器会打开本机页面。请保留启动窗口，按 **Ctrl+C** 可以停止服务并清空临时标记。便携包自带 Python，启动脚本未签名。可用 `Get-FileHash` 对照[发行文件的 SHA-256](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/SHA256SUMS.txt)。
 
 | 文件 | 用途 |
 | --- | --- |
