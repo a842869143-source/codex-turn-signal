@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/signal-narrow-dark.svg">
-    <source media="(max-width: 900px)" srcset="docs/showcase/signal-narrow.svg">
+    <source media="(max-width: 680px) and (prefers-color-scheme: dark)" srcset="docs/showcase/signal-narrow-dark.svg">
+    <source media="(max-width: 680px)" srcset="docs/showcase/signal-narrow.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/signal-dark.svg">
     <img src="docs/showcase/signal.svg" width="100%" alt="Turn Signal for Codex">
   </picture>
@@ -9,7 +9,7 @@
 
 <h3 align="center">断线后，Codex 还在跑吗？</h3>
 
-<p align="center">重试前，回看本机近 5 分钟的活动。</p>
+<p align="center">重试前，回看近 5 分钟的活动。</p>
 
 <p align="center">
   <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small-zh.svg"><img alt="下载单文件离线演示" src="docs/showcase/demo-zh.svg"></picture></a>
@@ -25,12 +25,12 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/still-narrow-zh-dark.webp">
-    <source media="(prefers-reduced-motion: reduce) and (max-width: 900px)" srcset="docs/showcase/still-narrow-zh.webp">
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 680px) and (prefers-color-scheme: dark)" srcset="docs/showcase/still-narrow-zh-dark.webp">
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 680px)" srcset="docs/showcase/still-narrow-zh.webp">
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/showcase/still-zh-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/showcase/still-zh.webp">
-    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/replay-narrow-zh-dark.webp">
-    <source media="(max-width: 900px)" srcset="docs/showcase/replay-narrow-zh.webp">
+    <source media="(max-width: 680px) and (prefers-color-scheme: dark)" srcset="docs/showcase/replay-narrow-zh-dark.webp">
+    <source media="(max-width: 680px)" srcset="docs/showcase/replay-narrow-zh.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/replay-zh-dark.webp">
     <img alt="断线后提示重试的模拟回放。第 23 秒排队记录消失，第 26 秒连接恢复，第 32 秒才记录到新回合。" src="docs/showcase/replay-zh.webp" width="100%">
   </picture>
@@ -80,8 +80,8 @@ python -m turnsignal live
 
 <p align="center">
   <picture>
-    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/event-narrow-zh-dark.svg">
-    <source media="(max-width: 900px)" srcset="docs/showcase/event-narrow-zh.svg">
+    <source media="(max-width: 680px) and (prefers-color-scheme: dark)" srcset="docs/showcase/event-narrow-zh-dark.svg">
+    <source media="(max-width: 680px)" srcset="docs/showcase/event-narrow-zh.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/event-zh-dark.svg">
     <img src="docs/showcase/event-zh.svg" width="100%" alt="示例事件 [32, &quot;turn&quot;] 表示回放第 32 秒出现了新回合。">
   </picture>
