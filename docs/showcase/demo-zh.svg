@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="42" viewBox="0 0 146 42">
+<rect x=".5" y=".5" width="145" height="41" rx="10" fill="#6247d7" stroke="#563cca"/>
+<g color="white" fill="currentColor" transform="translate(28 11)">
+<circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<path d="M8 5.7L14.4 10 8 14.3Z"/>
+</g>
+<text x="57" y="26" font-size="15" font-weight="600" text-anchor="start" fill="white" font-family="Segoe UI,Arial,PingFang SC,Microsoft YaHei UI,Noto Sans SC,sans-serif">离线体验</text>
+</svg>

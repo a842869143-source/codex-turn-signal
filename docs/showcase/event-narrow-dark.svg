@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="226" viewBox="0 0 400 226">
+<defs>
+<clipPath id="shape">
+<rect width="400" height="226" rx="18"/>
+</clipPath>
+<pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+<circle cx="9" cy="9" r="0.95" fill="#8884c5" opacity="0.42"/>
+</pattern>
+</defs>
+<g clip-path="url(#shape)" font-family="Segoe UI,Arial,PingFang SC,Microsoft YaHei UI,Noto Sans SC,sans-serif">
+<rect width="100%" height="100%" fill="#151529"/>
+<radialGradient id="violet">
+<stop stop-color="#8563fc" stop-opacity="0.19"/>
+<stop offset="1" stop-color="#8563fc" stop-opacity="0"/>
+</radialGradient>
+<ellipse cx="64" cy="226" rx="176" ry="282.5" fill="url(#violet)"/>
+<radialGradient id="mint">
+<stop stop-color="#59cdda" stop-opacity="0.106"/>
+<stop offset="1" stop-color="#59cdda" stop-opacity="0"/>
+</radialGradient>
+<ellipse cx="364" cy="0" rx="144" ry="248.60000000000002" fill="url(#mint)"/>
+<rect width="100%" height="100%" fill="url(#grid)" opacity=".44"/>
+<g transform="translate(0 0)">
+<path d="M25 38L40 38M33.61 45.42L39.58 46.05M32.45 52.76L38.32 54.01M30.53 59.94L36.23 61.79M27.86 66.88L33.34 69.32M16.69 69L29.68 76.5M20.44 79.73L25.29 83.26M15.76 85.51L20.22 89.52M10.51 90.76L14.52 95.22M4.73 95.44L8.26 100.29M-6 91.69L1.5 104.68M-8.12 102.86L-5.68 108.34M-15.06 105.53L-13.21 111.23M-22.24 107.45L-20.99 113.32M-29.58 108.61L-28.95 114.58M-37 100L-37 115M-44.42 108.61L-45.05 114.58M-51.76 107.45L-53.01 113.32M-58.94 105.53L-60.79 111.23M-65.88 102.86L-68.32 108.34M-68 91.69L-75.5 104.68M-78.73 95.44L-82.26 100.29M-84.51 90.76L-88.52 95.22M-89.76 85.51L-94.22 89.52M-94.44 79.73L-99.29 83.26M-90.69 69L-103.68 76.5M-101.86 66.88L-107.34 69.32M-104.53 59.94L-110.23 61.79M-106.45 52.76L-112.32 54.01M-107.61 45.42L-113.58 46.05M-99 38L-114 38M-107.61 30.58L-113.58 29.95M-106.45 23.24L-112.32 21.99M-104.53 16.06L-110.23 14.21M-101.86 9.12L-107.34 6.68M-90.69 7L-103.68 -0.5M-94.44 -3.73L-99.29 -7.26M-89.76 -9.51L-94.22 -13.52M-84.51 -14.76L-88.52 -19.22M-78.73 -19.44L-82.26 -24.29M-68 -15.69L-75.5 -28.68M-65.88 -26.86L-68.32 -32.34M-58.94 -29.53L-60.79 -35.23M-51.76 -31.45L-53.01 -37.32M-44.42 -32.61L-45.05 -38.58M-37 -24L-37 -39M-29.58 -32.61L-28.95 -38.58M-22.24 -31.45L-20.99 -37.32M-15.06 -29.53L-13.21 -35.23M-8.12 -26.86L-5.68 -32.34M-6 -15.69L1.5 -28.68M4.73 -19.44L8.26 -24.29M10.51 -14.76L14.52 -19.22M15.76 -9.51L20.22 -13.52M20.44 -3.73L25.29 -7.26M16.69 7L29.68 -0.5M27.86 9.12L33.34 6.68M30.53 16.06L36.23 14.21M32.45 23.24L38.32 21.99M33.61 30.58L39.58 29.95" stroke="#b299ff" fill="none" stroke-width="1.6" opacity="0.36" />
+</g>
+<g transform="translate(400 0) scale(-1 1)">
+<path d="M25 38L40 38M33.61 45.42L39.58 46.05M32.45 52.76L38.32 54.01M30.53 59.94L36.23 61.79M27.86 66.88L33.34 69.32M16.69 69L29.68 76.5M20.44 79.73L25.29 83.26M15.76 85.51L20.22 89.52M10.51 90.76L14.52 95.22M4.73 95.44L8.26 100.29M-6 91.69L1.5 104.68M-8.12 102.86L-5.68 108.34M-15.06 105.53L-13.21 111.23M-22.24 107.45L-20.99 113.32M-29.58 108.61L-28.95 114.58M-37 100L-37 115M-44.42 108.61L-45.05 114.58M-51.76 107.45L-53.01 113.32M-58.94 105.53L-60.79 111.23M-65.88 102.86L-68.32 108.34M-68 91.69L-75.5 104.68M-78.73 95.44L-82.26 100.29M-84.51 90.76L-88.52 95.22M-89.76 85.51L-94.22 89.52M-94.44 79.73L-99.29 83.26M-90.69 69L-103.68 76.5M-101.86 66.88L-107.34 69.32M-104.53 59.94L-110.23 61.79M-106.45 52.76L-112.32 54.01M-107.61 45.42L-113.58 46.05M-99 38L-114 38M-107.61 30.58L-113.58 29.95M-106.45 23.24L-112.32 21.99M-104.53 16.06L-110.23 14.21M-101.86 9.12L-107.34 6.68M-90.69 7L-103.68 -0.5M-94.44 -3.73L-99.29 -7.26M-89.76 -9.51L-94.22 -13.52M-84.51 -14.76L-88.52 -19.22M-78.73 -19.44L-82.26 -24.29M-68 -15.69L-75.5 -28.68M-65.88 -26.86L-68.32 -32.34M-58.94 -29.53L-60.79 -35.23M-51.76 -31.45L-53.01 -37.32M-44.42 -32.61L-45.05 -38.58M-37 -24L-37 -39M-29.58 -32.61L-28.95 -38.58M-22.24 -31.45L-20.99 -37.32M-15.06 -29.53L-13.21 -35.23M-8.12 -26.86L-5.68 -32.34M-6 -15.69L1.5 -28.68M4.73 -19.44L8.26 -24.29M10.51 -14.76L14.52 -19.22M15.76 -9.51L20.22 -13.52M20.44 -3.73L25.29 -7.26M16.69 7L29.68 -0.5M27.86 9.12L33.34 6.68M30.53 16.06L36.23 14.21M32.45 23.24L38.32 21.99M33.61 30.58L39.58 29.95" stroke="#6fe6cf" fill="none" stroke-width="1.6" opacity="0.36" />
+</g>
+<text x="92" y="73" font-size="36" font-weight="600" text-anchor="middle" fill="#b2b1cc" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace">[</text>
+<text x="124.4" y="73" font-size="36" font-weight="600" text-anchor="middle" fill="#b299ff" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace">32</text>
+<text x="156.8" y="73" font-size="36" font-weight="600" text-anchor="middle" fill="#b2b1cc" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace">,</text>
+<text x="232.4" y="73" font-size="36" font-weight="600" text-anchor="middle" fill="#6fe6cf" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace">"turn"</text>
+<text x="308" y="73" font-size="36" font-weight="600" text-anchor="middle" fill="#b2b1cc" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace">]</text>
+<path d="M124.4 90V99Q124.4 109 114.4 109H113Q103 109 103 119V125" stroke="#b299ff" fill="none" stroke-width="1.55" opacity="0.7" stroke-linecap="round"/>
+<circle cx="103" cy="125" r="4" fill="#b299ff" opacity="1"/>
+<path d="M232.4 90V99Q232.4 109 242.4 109H287Q297 109 297 119V125" stroke="#6fe6cf" fill="none" stroke-width="1.55" opacity="0.7" stroke-linecap="round"/>
+<circle cx="297" cy="125" r="4" fill="#6fe6cf" opacity="1"/>
+<text x="103" y="159" font-size="18" font-weight="500" text-anchor="middle" fill="#b2b1cc" >Elapsed time</text>
+<text x="103" y="191" font-size="23" font-weight="600" text-anchor="middle" fill="#f4f5ff" >32 seconds</text>
+<text x="297" y="159" font-size="18" font-weight="500" text-anchor="middle" fill="#b2b1cc" >Event type</text>
+<text x="297" y="191" font-size="23" font-weight="600" text-anchor="middle" fill="#f4f5ff" >New turn</text>
+</g>
+</svg>

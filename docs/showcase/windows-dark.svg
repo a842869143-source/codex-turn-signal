@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="42" viewBox="0 0 146 42">
+<rect x=".5" y=".5" width="145" height="41" rx="10" fill="#222333" stroke="#434459"/>
+<g color="#f0edff" fill="currentColor" transform="translate(15 11)">
+<path d="M2 2H9.3V9.3H2ZM10.7 2H18V9.3H10.7ZM2 10.7H9.3V18H2ZM10.7 10.7H18V18H10.7Z"/>
+</g>
+<text x="44" y="26" font-size="14.5" font-weight="600" text-anchor="start" fill="#f0edff" font-family="Segoe UI,Arial,PingFang SC,Microsoft YaHei UI,Noto Sans SC,sans-serif">Windows x64</text>
+</svg>
