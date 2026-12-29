@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from .monitor import EXAMPLES, example
+from .monitor import EXAMPLES, example, example_window
 from .trace import replay
 
 _EXAMPLES = object()
@@ -16,7 +16,10 @@ def _bundle(data):
     samples = {name: example(name) for name in EXAMPLES} if data is _EXAMPLES else {"import": data}
     details = {key: dict(trace=trace, frames=replay(trace)) for key, trace in samples.items()}
     rows = [dict(key=key, final=detail["frames"][-1]) for key, detail in details.items()]
-    return dict(mode="examples" if data is _EXAMPLES else "replay", rows=rows, details=details)
+    bundle = dict(mode="examples" if data is _EXAMPLES else "replay", rows=rows, details=details)
+    if data is _EXAMPLES:
+        bundle["window"] = example_window()
+    return bundle
 
 
 def _digest(source):
@@ -30,7 +33,7 @@ def document(data=_EXAMPLES):
     icon = "data:image/svg+xml;base64," + base64.b64encode(
         (WEB / "signal.svg").read_bytes()).decode("ascii")
     script = "const bundled = " + packed + ";\n"
-    for file in ("i18n.js", "graph.js", "app.js"):
+    for file in ("i18n.js", "graph.js", "overview.js", "app.js"):
         page = page.replace(f'  <script defer src="/{file}"></script>\n', "")
         script += (WEB / file).read_text("utf-8") + "\n"
     policy = (f"default-src 'none'; connect-src 'none'; img-src data:; base-uri 'none'; "

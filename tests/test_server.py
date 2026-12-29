@@ -45,7 +45,7 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"private", body)
 
     def test_local_assets_are_present_and_self_contained(self):
-        for path in ("/", "/signal.svg", "/app.js", "/graph.js", "/i18n.js", "/style.css"):
+        for path in ("/", "/signal.svg", "/app.js", "/overview.js", "/graph.js", "/i18n.js", "/style.css"):
             status, headers, body = self.request("GET", path, None)
             self.assertEqual(status, 200, path)
             self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])

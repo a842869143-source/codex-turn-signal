@@ -9,6 +9,7 @@ from .offline import document
 STATIC = Path(__file__).parent / "web"
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/overview.js": ("overview.js", "text/javascript"),
     "/graph.js": ("graph.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/i18n.js": ("i18n.js", "text/javascript"),

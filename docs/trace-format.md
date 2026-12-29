@@ -56,12 +56,16 @@ The experimental desktop adapter reads separate SQLite snapshots. A read-only UR
 
 | Store | Data used |
 | --- | --- |
-| `state_5.sqlite` | Up to 24 recent non-archived top-level threads from the supported VS Code, CLI, Atlas and ChatGPT source tags, plus visible marked threads. Titles only on request. |
-| `thread_history_1.sqlite` | Latest turn by rollout ordinal, latest 48 item categories and timestamps, last user-input ordinal, terminal status and a selected error code. The five-minute view reads up to 64 input times and 64 turn starts. |
+| `state_5.sqlite` | Up to 24 recent non-archived top-level threads from the supported VS Code, CLI, Atlas and ChatGPT source tags, plus eligible marked or starred threads. Titles only on request. |
+| `thread_history_1.sqlite` | Latest turn by rollout ordinal, latest 48 item categories and timestamps, last user-input ordinal, terminal status and a selected error code. The five-minute view reads up to 64 input times and 64 turn starts per thread. |
 | `queue_1.sqlite` and `.codex-global-state.sqlite` | Queue presence and contradictory sending/pause flags when available. Mirrored counts use the larger observed count. Older JSON-only layouts are not parsed. |
 | `goals_1.sqlite` | Presence of an active goal |
 
-Marks live in the local server process and are shared by tabs opened against that same server. Before a mark the times are recorded event times. Later changes are timestamped when a scan detects them. Multiple changes in one sample may collapse into one category. Resuming after a pause does not reconstruct missed events. A marked session that is archived or disappears leaves the watch list.
+Marks and stars live in the local server process and are shared by tabs opened against that same server. Before a mark the times are recorded event times. Later changes are timestamped when a scan detects them. Multiple changes in one sample may collapse into one category. Resuming after a pause does not reconstruct missed events. A session that is archived or disappears leaves both lists. A star by itself has no checkpoint semantics.
+
+**Find a send** reads the listed sessions from one history transaction, using the same capture second for each. It does not synchronize the other SQLite files. Each trace starts with `[0, "window"]` and ends at second 300. The viewer groups inputs and turn starts into ten 30-second intervals. An event on an interval boundary belongs to the interval on its right. The last interval also includes second 300. A `gap` flags incomplete evidence for that session. Valid timestamps from the other table remain visible if one query fails.
+
+The interval narrows the results and positions the replay. It leaves the underlying five-minute trace intact. The local capture time, temporary session number, title, star and change list are outside the trace format. An export always contains a single trace.
 
 Use `python -m turnsignal check` to distinguish a supported set of records from unavailable data. Exit 0 means no missing sources on sampled rows. An empty list does not validate the schemas. Exit 1 means some sources are missing. Exit 2 indicates an unreadable catalog or invalid command. If sources are missing, check the data directory and whether Codex has finished starting. Do not edit or delete database files to troubleshoot the reader. Try `demo` or the file converter instead.
 

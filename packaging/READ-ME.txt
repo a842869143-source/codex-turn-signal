@@ -8,11 +8,15 @@ https://github.com/a842869143-source/codex-turn-signal
   Demo.cmd     启动演示服务，支持打开已保存的 JSON 回放
   Check.cmd    查看兼容性统计，不列出会话标题和编号
 
-已发送消息时，先选中正确的会话，点击「最近 5 分钟」核对时间。
+按 O 打开总览。星标可将会话保留在列表顶部，铃铛显示本页观察到的变化。
+按 U 跳到最近有未读变化的会话。切换标签页和暂停观察都可能漏掉变化。
+忘记发在哪个会话时，按 F 截取最近 5 分钟的记录，再选 30 秒区间核对。
+只查一个会话时，可在详情里点「最近 5 分钟」。没有记录不代表发送失败。
 准备发送时，先在这里点击「发送前标记」，然后回到 Codex 里发送。
 点击时间线或事件记录查看当时的判断，用 +、- 放大或缩小，按 0 还原。
 带数字的标记可反复点击。点击「最新」返回末条记录。右上角可切换深浅外观。
-请保持窗口打开。按 Ctrl+C 停止服务，临时标记也会清空。
+按 M 只看关键事件，导出仍保留所选会话的完整回放。
+请保持启动窗口打开。按 Ctrl+C 停止服务，清空临时标记和星标。
 此工具不会代发、取消、批准或自动重试。请在 Codex 内核对原消息。
 连接与审批信息需要来源中有明确事件，桌面数据库无法完整提供。
 分享前请检查导出文件。时间规律仍可能有辨识度。请勿分享原始日志。
@@ -24,12 +28,17 @@ Extract the entire folder. No Python installation or API key is required.
   Demo.cmd     Start the local examples and JSON viewer without reading Codex
   Check.cmd    Show aggregate reader health without names or thread IDs
 
-Already sent your message? Select the session and use Last 5 min to compare times.
+Press O for the overview. Star sessions to keep them at the top of the list.
+The bell lists changes observed in this tab. Press U for the newest unread one.
+Pausing or switching tabs can hide brief changes.
+Press F for a snapshot of the last five minutes across listed sessions.
+Choose a 30-second interval to find the sessions with a recorded input or turn.
+Use Last 5 min for a single session. Missing records cannot prove a failed send.
 About to send? Click Mark before sending, then send your message in Codex.
 Select an event, use + or - to zoom and press 0 to reset the timeline.
 Click a numbered marker to cycle through nearby events. Select Latest to return.
-The top bar includes the theme switch and a shortcut guide.
-Keep the window open. Ctrl+C stops the server and discards in-memory checkpoints.
+Press M to focus on key events. Exports keep the whole selected trace.
+Keep the window open. Ctrl+C stops the server and clears checkpoints and stars.
 Turn Signal never sends, cancels, approves or retries. Verify the message in Codex.
 Desktop databases cannot show every approval or connection event.
 Review exported files before sharing. Event timing can still identify activity.

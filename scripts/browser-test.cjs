@@ -38,7 +38,7 @@ async function pageFor(browser, url, width, height, locale, deviceScaleFactor=1)
     });
   }
   await page.goto(url);
-  await page.waitForSelector("#graph svg");
+  await page.waitForSelector("#graph svg:visible, #board .session-go:visible");
   await checkWidth(page);
   return page;
 }
@@ -124,6 +124,126 @@ async function sidebar(page) {
   assert.equal(await page.textContent("#facts .elapsed"),"03:06");
   assert.match(await page.textContent("#state"), /03:06/);
 }
+async function checkLibrary(page) {
+  assert.equal(await page.locator(".session-go").count(),7);
+  // The walkthrough printed in both READMEs must work without a network.
+  await page.keyboard.press("f");
+  await page.click('[data-id="slot-8"]');
+  assert.equal(await page.textContent("#windowTitle"),"04:00 – 04:29");
+  assert.equal(await page.locator(".session-go").count(),2);
+  await page.click('[data-id="go-retry"] strong');
+  await waitFor(page,"#stamp","04:27");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getAttribute('[data-id="slot-8"]',"aria-pressed"),"true");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".session-go").count(),7);
+  await page.click('[data-id="scope-attention"]');
+  assert.equal(await page.locator(".session-go").count(),5);
+  await page.click('[data-id="scope-all"]');
+  await page.click('[data-id="star-blocked"]');
+  assert.equal(await page.locator(".session-go").first().getAttribute("data-id"),"go-blocked");
+  await page.click('[data-id="scope-following"]');
+  assert.equal(await page.locator(".session-go").count(),1);
+  await page.click('[data-id="star-blocked"]');
+  await page.click(".no-results button:visible");
+  await page.click("#boardSort");
+  assert.equal(await page.locator(".session-go").first().getAttribute("data-id"),"go-blocked");
+  await page.click("#boardSort");
+  await page.keyboard.press("/");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"boardSearch");
+  await page.fill("#boardSearch","no matching example");
+  await page.click("#sessions .no-results button");
+  await page.click("#findSend");
+  assert.equal(await page.locator(".slice").count(),10);
+  assert.equal(await page.locator(".session-go").count(),6);
+  await checkWidth(page);
+  await page.click('[data-id="slot-0"]');
+  assert.equal(await page.locator(".session-go").count(),0);
+  await page.click('[data-id="slot-9"]');
+  assert.equal(await page.locator(".session-go").count(),1);
+  await page.click('[data-id="go-same-turn"] strong');
+  await page.waitForSelector("#facts .inputCount");
+  assert.equal(await page.textContent("#stamp"),"04:38");
+  assert.equal(await page.textContent("#facts .inputCount"),"2");
+  await checkWidth(page);
+  await page.click("#returnLive");
+  assert.equal(await page.getAttribute('[data-id="slot-9"]',"aria-pressed"),"true");
+  await page.click("#resetWindow");
+  assert.equal(await page.locator(".session-go").count(),6);
+  await page.keyboard.press("Escape");
+  await page.locator('[data-id="go-retry"] strong').click();
+  await page.waitForSelector("#graph svg");
+  await page.keyboard.press("m");
+  assert.equal(await page.locator(".event:visible").count(),9);
+  await page.click("#prev");
+  assert.equal(await page.textContent("#stamp"),"00:33");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.textContent("#stamp"),"01:06");
+  await page.click("#moments");
+  assert.equal(await page.locator(".event:visible").count(),13);
+  await page.keyboard.press("o");
+  const track=page.locator('[data-id="go-retry"] .strip svg');
+  const rect=await track.boundingBox();
+  await page.mouse.move(rect.x+rect.width*23/66,rect.y+rect.height/2);
+  await waitFor(page,".strip-tip:visible","00:23");
+  await page.mouse.click(rect.x+rect.width*23/66,rect.y+rect.height/2);
+  await waitFor(page,"#stamp","00:23");
+  await page.click("#latest");
+}
+async function checkBoardLive(page, fixture) {
+  await waitFor(page,'[data-id="go-01"]',"Session 01");
+  assert.equal(await page.locator(".session-go").count(),2);
+  assert.equal(await page.locator("#inbox .unread").count(),0);
+  await page.click('[data-id="star-02"]');
+  await page.waitForSelector('[data-id="star-02"][aria-pressed=true]');
+  assert.equal(await page.locator(".session-go").first().getAttribute("data-id"),"go-02");
+  await page.click('[data-id="star-02"]');
+  await page.waitForSelector('[data-id="star-02"][aria-pressed=false]');
+  await page.click("#hold");
+  await waitFor(page,"#boardNote","paused");
+  await page.click("#hold");
+  await waitFor(page,"#boardNote","Refresh");
+  await page.click("#titles");
+  await waitFor(page,"#sessions","<b>private-test-title</b>");
+  assert.equal(await page.locator("#sessions b").count(),0);
+  await page.click("#titles");
+  assert.ok(!(await page.content()).includes("private-test-title"));
+  await page.click('[data-id="go-01"] strong');
+  await page.click("#names");
+  await waitFor(page,"#heading","<b>private-test-title</b>");
+  await page.click("#overview");
+  await page.click("#titles");
+  assert.ok(!(await page.content()).includes("private-test-title"));
+  fixture("other");
+  await page.click("#findSend");
+  await waitFor(page,"#windowStats","2 inputs");
+  assert.equal(await page.locator(".session-go").count(),2);
+  const captured=await page.textContent("#windowTitle");
+  fixture("other-again");
+  await page.click('[data-id="go-02"] strong');
+  await waitFor(page,"#facts .inputCount","1");
+  const json=JSON.parse(await download(page,"Save JSON"));
+  assert.equal(json.source,"history");
+  assert.deepEqual(Object.keys(json).sort(),["clock","events","format","source","until"]);
+  assert.equal(json.events.filter(e=>e[1]==="input").length,1);
+  const html=await download(page,"Save offline HTML");
+  assert.ok(!html.includes("private-test-"));
+  assert.ok(!html.includes('"captured":'));
+  assert.ok(!html.includes('"entries":'));
+  await page.click("#returnLive");
+  assert.equal(await page.textContent("#windowTitle"),captured);
+  await page.click("#exitFind");
+  await page.click("#findSend");
+  await waitFor(page,"#windowStats","3 inputs");
+  await page.click("#exitFind");
+  await waitFor(page,"#inbox .unread","1");
+  await page.keyboard.press("u");
+  await waitFor(page,"#heading","Session 02");
+  assert.equal(await page.locator("#inbox .unread").count(),0);
+  await page.keyboard.press("o");
+  await page.click('[data-id="go-01"] strong');
+  await page.waitForSelector("#graph svg");
+}
 async function demo(browser, folder) {
   const offline = path.join(folder,"demo.html");
   await fs.writeFile(offline,execFileSync(python,["-B","-m","turnsignal","html"], options));
@@ -132,6 +252,7 @@ async function demo(browser, folder) {
     const page = await pageFor(browser,pathToFileURL(offline).href,width,height,locale);
     assert.ok(await page.isHidden("#live"));
     assert.equal(await page.locator(".thread").count(),7);
+    await checkLibrary(page);
     await play(page);
     await replayControls(page);
     await sidebar(page);
@@ -150,6 +271,16 @@ async function scenarios(browser, url) {
       await page.screenshot({path:path.join(artifacts,name+".png"),animations:"disabled"});
     };
     await page.click("#examples");
+    await page.waitForSelector('[data-id="go-retry"]');
+    await capture("overview"+suffix);
+    await page.click("#theme");
+    await capture("overview"+suffix+"-dark");
+    await page.click("#theme");
+    await page.click("#findSend");
+    await page.waitForSelector('[data-id="slot-8"]');
+    await capture("finder"+suffix);
+    await page.click("#exitFind");
+    await page.click('[data-id="go-retry"] strong');
     await page.waitForSelector('[data-key="retry"][aria-current=true]');
     await capture("retry"+suffix);
     await page.click("#theme");
@@ -180,6 +311,11 @@ async function stressTrace(page) {
   await page.click("#graph .cluster");
   assert.equal(await page.inputValue("#scrub"),"1");
   await page.keyboard.press("End");
+  await page.keyboard.press("m");
+  assert.equal(await page.locator(".event:visible").count(),2);
+  await page.click("#prev");
+  assert.equal(await page.inputValue("#scrub"),"0");
+  assert.equal(JSON.parse(await download(page,"Save JSON")).events.length,512);
   await page.setViewportSize({width:320,height:720});
   await openTrace("seconds",31622400,[[0,"turn"],[31622400,"end"]]);
   await checkWidth(page);
@@ -190,6 +326,8 @@ async function stressTrace(page) {
 }
 async function live(browser, url, folder, fixture) {
   const page = await pageFor(browser,url,1380,900,"en-US");
+  await checkBoardLive(page,fixture);
+  console.log("Live overview, stars, title masking, fixed snapshot and unread shortcut OK");
   assert.equal(await page.textContent("#heading"),"Session 01");
   for (const width of [340,390,620,801,885,1000,1380]) {
     await page.setViewportSize({width,height:900});
@@ -206,6 +344,15 @@ async function live(browser, url, folder, fixture) {
     await page.click("#refresh");
     await waitFor(page,"#verdict h2",message);
   }
+  const unread=Number(await page.textContent("#inbox .unread"));
+  assert.ok(unread>=3);
+  await page.click("#refresh");
+  await page.click("#inbox");
+  assert.equal(await page.locator(".change.unseen").count(),unread);
+  assert.equal(await page.locator(".change:not(.unseen)").count(),1);
+  await page.getByRole("button",{name:"Mark all read"}).click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#inbox .unread").count(),0);
   const json = await download(page, "Save JSON");
   const html = await download(page, "Save offline HTML");
   for (const buf of [json,html]) assert.ok(!buf.includes("private-test-"));
@@ -225,7 +372,11 @@ async function live(browser, url, folder, fixture) {
   await waitFor(page,"#mark","Clear checkpoint");
   await page.click("#mark");
   await waitFor(page,"#mark","Mark before sending");
+  await page.click("#prev");
+  assert.ok(await page.isDisabled("#star"));
+  await page.click("#latest");
   await page.click("#pause");
+  assert.ok(await page.isDisabled("#star"));
   assert.ok(await page.isDisabled("#mark"));
   await page.click("#pause");
   fixture("gap");
@@ -264,7 +415,10 @@ async function run() {
   } finally {
     if (browser) await browser.close();
     if (server) server.kill();
-    await fs.rm(folder,{recursive:true,force:true,maxRetries:3});
+    const actual=await fs.realpath(folder);
+    assert.equal(path.dirname(actual),await fs.realpath(os.tmpdir()));
+    assert.match(path.basename(actual),/^turn-signal-browser-[a-z0-9]+$/i);
+    await fs.rm(actual,{recursive:true,force:true,maxRetries:3});
   }
 }
 run().catch(e=>{console.error(errors,e);process.exitCode=1;});

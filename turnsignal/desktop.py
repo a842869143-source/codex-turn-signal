@@ -141,7 +141,7 @@ def _catalog(state, now, names, limit, pinned):
     if "attached_thread_parent_id" in columns:
         sql += " AND attached_thread_parent_id IS NULL"
     items = state.execute(sql + " ORDER BY updated_at DESC LIMIT ?", (limit,)).fetchall()
-    for tid in set(pinned) - {i[0] for i in items}:
+    for tid in sorted(set(pinned) - {i[0] for i in items}):
         items.extend(state.execute(sql + " AND id=?", (tid,)))
     return [Sample(tid, int(updated), now, str(title)) for tid, updated, title in items
             if isinstance(tid, str) and tid]
@@ -198,35 +198,57 @@ def scan(home, *, now=None, limit=24, names=False, pinned=()):
         return rows
 
 
-def recent(home, thread, *, now=None):
-    """A retrospective count, independent of any pre-send checkpoint."""
-    now = int(time.time()) if now is None else now
+def _window(db, thread, now):
     start = now - 300
     events = [(start, "window")]
-    partial = False
-    try:
-        with ExitStack() as stack:
-            db = _connect(stack, home / "thread_history_1.sqlite")
-            turns = db.execute("""
-                SELECT started_at FROM thread_turns
-                WHERE thread_id = ? AND started_at >= ?
-                ORDER BY rollout_ordinal DESC LIMIT 65
-            """, (thread, start)).fetchall()
-            messages = db.execute("""
-                SELECT created_at_ms FROM thread_items
-                WHERE thread_id = ? AND item_type = 'userMessage' AND created_at_ms >= ?
-                ORDER BY rollout_ordinal DESC LIMIT 65
-            """, (thread, start * 1000)).fetchall()
-            for records, scale, kind in [(turns, 1, "turn"), (messages, 1000, "input")]:
-                partial |= len(records) > 64
-                for stamp, in records[:64]:
-                    if type(stamp) is int and start <= stamp // scale <= now:
-                        events.append((stamp // scale, kind))
-                    else:
-                        partial = True
-    except READ_ERRORS:
-        partial = True
+    # Read the two projections independently. One may still be available if
+    # a desktop update changes the other. Neither failure proves zero activity.
+    sources = (
+        ("turn", 1, """
+            SELECT started_at FROM thread_turns
+            WHERE thread_id = ? AND started_at >= ?
+            ORDER BY rollout_ordinal DESC LIMIT 65
+        """),
+        ("input", 1000, """
+            SELECT created_at_ms FROM thread_items
+            WHERE thread_id = ? AND item_type = 'userMessage' AND created_at_ms >= ?
+            ORDER BY rollout_ordinal DESC LIMIT 65
+        """),
+    )
+    partial = db is None
+    for kind, scale, query in sources:
+        if db is None:
+            break
+        try:
+            records = db.execute(query, (thread, start * scale)).fetchall()
+        except READ_ERRORS:
+            partial = True
+            continue
+        partial |= len(records) > 64
+        for stamp, in records[:64]:
+            if type(stamp) is int and start <= stamp // scale <= now:
+                events.append((stamp // scale, kind))
+            else:
+                partial = True
     if partial:
         events.append((now, "gap"))
     events.sort(key=lambda e: e[0])
     return trace(events, now=now, source="history")
+
+
+def recent_many(home, threads, *, now):
+    """Use one read transaction and a single clock for all candidate sessions."""
+    if not threads:
+        return {}
+    with ExitStack() as stack:
+        try:
+            db = _connect(stack, home / "thread_history_1.sqlite")
+        except READ_ERRORS:
+            db = None
+        return {thread: _window(db, thread, now) for thread in threads}
+
+
+def recent(home, thread, *, now=None):
+    """A retrospective count, independent of any pre-send checkpoint."""
+    now = int(time.time()) if now is None else now
+    return recent_many(home, [thread], now=now)[thread]

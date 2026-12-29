@@ -9,19 +9,40 @@
 
 <h3 align="center">Did Codex start the task?</h3>
 
-<p align="center">Check the last five minutes of local activity before you retry.</p>
+<p align="center">Check recent activity across sessions before you retry.</p>
 
 <p align="center">
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small.svg"><img alt="Download the offline demo" src="docs/showcase/demo.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small.svg"><img alt="Download the offline demo" src="docs/showcase/demo.svg"></picture></a>
   &nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-dark.svg"><img alt="Download for Windows x64" src="docs/showcase/windows.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-dark.svg"><img alt="Download for Windows x64" src="docs/showcase/windows.svg"></picture></a>
 </p>
 
 <p align="center">
   <a href="README.zh-CN.md"><strong>简体中文</strong></a> &nbsp;·&nbsp;
   <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.2.0">v0.2.0</a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.3.0">v0.3.0</a>
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/overview-narrow-dark.webp">
+    <source media="(max-width: 900px)" srcset="docs/showcase/overview-narrow.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/overview-dark.webp">
+    <img alt="Seven simulated sessions with their status and timelines for queue, connection and turn events." src="docs/showcase/overview.webp" width="100%">
+  </picture>
+  <br>
+  <sub>7 synthetic cases &nbsp;·&nbsp; No Codex data needed &nbsp;·&nbsp; <a href="docs/guide.md#find-a-send">Walkthrough</a></sub>
+</p>
+
+## Which session got my message?
+
+Open the [offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html), press <kbd>F</kbd> and select the second-to-last interval, `04:00–04:29`. Two sessions recorded an input. Only one started a new turn.
+
+Choose **Retry after a disconnect** to land on the input at `04:27`. Press <kbd>Esc</kbd> twice to return to the overview, then open the same example for the full sequence.
+
+## The next 9 seconds
+
+On the original timeline, nine seconds pass between the queue clearing and the next turn starting.
 
 <p align="center">
   <picture>
@@ -38,23 +59,20 @@
   <sub>Simulated replay &nbsp;·&nbsp; <a href="docs/images/retry.png">Full view</a> &nbsp;·&nbsp; <a href="turnsignal/examples/retry.json">JSON</a></sub>
 </p>
 
-## The next 9 seconds
-
 `00:23` **The queue clears.** No new input or turn is visible yet. Delivery is uncertain.<br>
 `00:26` **The connection returns.** There's still no evidence that the task started.<br>
 `00:32` **A new turn starts.** Check which message triggered it in Codex before sending again.
 
-Download the [offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html). Open the HTML file and choose **Retry after a disconnect**. Use ← and → to step through the events. All seven examples are synthetic. The demo never reads your Codex data.
+## Check your own sessions
 
-## Check a live session
+Extract the [Windows x64 ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip) and open `Start.cmd`. Titles stay hidden until you click the eye icon.
 
-On Windows x64, extract the [portable ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip) and open `Start.cmd`. Select a session in the browser. Titles stay hidden until you click the eye icon.
+- **Watching several tasks?** Press <kbd>O</kbd> for the overview. Star a session to keep it at the top. Press <kbd>U</kbd> to open the session with the latest unread change.
+- **Already sent it?** Press <kbd>F</kbd> to compare sessions in a fixed five-minute snapshot. Pick an interval, then open a row.
+- **About to send?** Select **Mark before sending**. Wait for confirmation, send in Codex and leave the viewer at **Latest**.
+- **Long replay?** Press <kbd>M</kbd> to skip routine activity. Exports keep the entire selected trace.
 
-- **Already sent it?** Choose **Last 5 min** and compare the recorded inputs and turn starts with the time you pressed Send. No earlier setup is needed.
-- **About to send?** Choose **Mark before sending**. Wait for confirmation, then send in Codex. Leave the viewer at **Latest** to observe changes.
-- **Still quiet?** After two minutes without recorded progress, check Codex for a running tool or a request for input. The local reader can miss short events and approval prompts.
-
-The portable build includes Python. Its launch scripts are unsigned. [Verify the download](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/SHA256SUMS.txt) · [Reader limits](docs/trace-format.md#desktop-reader)
+The portable build includes Python. Its launch scripts are unsigned. [Verify the download](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/SHA256SUMS.txt) · [Reader limits](docs/trace-format.md#desktop-reader)
 
 <details>
 <summary><strong>Run from source with Python 3.10+ and SQLite</strong></summary>

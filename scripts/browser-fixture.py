@@ -44,6 +44,17 @@ if action == "init":
     """)
     sql("queue_1", "CREATE TABLE queued_items(thread_id, payload_json);")
     sql("goals_1", "CREATE TABLE thread_goals(thread_id, status);")
+elif action == "other":
+    sql("thread_history_1", f"""
+        INSERT INTO thread_turns VALUES ('unrelated','other-turn',1,'inProgress',{now-101},NULL,NULL);
+        INSERT INTO thread_items VALUES ('unrelated','other-turn',2,'userMessage',
+                                        {(now-100)*1000},NULL,'private-test-other');
+    """)
+elif action == "other-again":
+    sql("thread_history_1", f"""
+        INSERT INTO thread_items VALUES ('unrelated','other-turn',3,'userMessage',
+                                        {(now-5)*1000},NULL,'private-test-other');
+    """)
 elif action == "queue":
     sql("queue_1", "INSERT INTO queued_items VALUES ('private-test-thread','private-test-text');")
 elif action == "clear":

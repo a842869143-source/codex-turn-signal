@@ -16,6 +16,8 @@ The links below are reports from users of Codex. The fixtures model the decision
 | [Expired message still marked sending](https://github.com/openai/codex/issues/67009) | Look for a queue item reporting both sending and a pause reason. Warn while those flags coexist. | [Blocked](../turnsignal/examples/blocked.json) ends in `conflict`. [The checkpoint tests](../tests/test_checkpoint.py) also clear that flag while another message remains. |
 | [Stalls after a successful WebSocket reconnect](https://github.com/openai/codex/issues/67685) | Track link events separately from work. SQLite alone cannot capture that WebSocket. | [Silence](../turnsignal/examples/silence.json) ends at 03:29 with 03:06 since the last tool event, even though the last reconnect was at 02:43. |
 | [Pending requests across restarts](https://github.com/openai/codex/issues/42622) | Give explicit wait flags priority over a quiet interval. A reconnect cannot resolve an approval request. | [Approval](../turnsignal/examples/approval.json) remains pending. [Notification tests](../tests/test_stream.py) show how an explicit flag change ends the wait. |
+| [An active task is hard to find in a crowded sidebar](https://github.com/openai/codex/issues/33730) | Keep starred sessions in the overview while the viewer runs. | Star one session, insert 26 newer synthetic sessions and check that the older one remains visible. Archive it and it should disappear. |
+| [A queued input can remain after an interrupted turn](https://github.com/openai/codex/issues/58421) | Show queue presence separately from the last turn. | In the [blocked example](../turnsignal/examples/blocked.json), check that the ended turn and remaining queue are both visible. |
 
 Three more traces test situations that can look alike in a session list.
 
@@ -41,9 +43,15 @@ print(replay(case)[-1]["receipt"])       # new_input
 
 The message at 00:33 is still visible, so the appropriate advice is still to check Codex before sending again. Even a correct change detector cannot attribute an event to a particular prompt when a second client, another user, or a background goal can advance the same session.
 
+## Finding a send across sessions
+
+The offline library aligns the seven example endings at five minutes. Press `F` and select `04:00–04:29`. The two inputs in that interval belong to **different sessions**. A turn start in one session is never evidence for delivery in the other. Open either result and export it. The export should contain only that session's complete five-minute trace.
+
 ## How this fits with other tools
 
 - [CodexMonitor](https://github.com/Dimillian/CodexMonitor) provides a workspace and session manager. Use Turn Signal alongside a client when you need a separate record of a disputed send.
+- [cmux](https://github.com/manaflow-ai/cmux) brings agent notifications into a terminal workspace. Turn Signal keeps an in-tab list of observed state changes. Opening an entry takes you to the session without sending a command.
+- [MLflow’s trace viewer](https://mlflow.org/docs/latest/genai/tracing/observe-with-traces/ui/) connects a results list to a detailed timeline. Here the time filter narrows the list while leaving the original observation window intact.
 - [Codex Auto Retry](https://github.com/sybxxx/codex-auto-retry) supports retrying interrupted work. Turn Signal lets a person examine whether repeating the work might be harmful.
 - [codex-replay](https://github.com/CarloWood/codex-replay) renders conversations for browsing. Turn Signal's JSON is deliberately small enough to review line by line, with a fixed vocabulary and no message text.
 

@@ -6,6 +6,7 @@ import unittest
 import uuid
 
 from turnsignal.desktop import scan
+from turnsignal.monitor import Monitor
 from turnsignal.trace import replay
 
 
@@ -42,6 +43,23 @@ class DesktopTests(unittest.TestCase):
             db.executescript(script)
         finally:
             db.close()
+
+    def test_star_keeps_an_older_session_without_revealing_archived_or_helper_rows(self):
+        viewer = Monitor(self.home)
+        self.assertEqual(viewer.handle({"op": "load"})["selected"], "01")
+        viewer.handle({"op": "follow", "selected": "01"})
+        self.sql("state_5", """
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 26)
+            INSERT INTO threads SELECT 'new-' || i, 'cli', 0, 300+i, '', 'hidden' FROM n;
+        """)
+        rows = viewer.handle({"op": "load"})["rows"]
+        self.assertEqual(len(rows), 25)
+        self.assertEqual([row["key"] for row in rows if row["followed"]], ["01"])
+        self.assertNotIn("hidden", json.dumps(rows))
+        self.sql("state_5", "UPDATE threads SET archived=1 WHERE id='private-id'")
+        self.assertEqual(len(viewer.handle({"op": "load"})["rows"]), 24)
+        self.assertFalse(viewer.followed)
+        self.assertEqual(len(scan(self.home, pinned={"helper", "archived"})), 24)
 
     def test_latest_ordinal_not_rowid_and_no_private_fields(self):
         before = {p.name: p.read_bytes() for p in self.home.iterdir()}

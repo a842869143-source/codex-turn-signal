@@ -9,19 +9,40 @@
 
 <h3 align="center">断线后，Codex 还在跑吗？</h3>
 
-<p align="center">重试前，回看近 5 分钟的活动。</p>
+<p align="center">重试前，先对照各会话最近 5 分钟的记录。</p>
 
 <p align="center">
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small-zh.svg"><img alt="下载单文件离线演示" src="docs/showcase/demo-zh.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small-zh.svg"><img alt="下载单文件离线演示" src="docs/showcase/demo-zh.svg"></picture></a>
   &nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-zh-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small-zh.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-zh-dark.svg"><img alt="下载 Windows x64 便携包" src="docs/showcase/windows-zh.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-zh-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small-zh.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-zh-dark.svg"><img alt="下载 Windows x64 便携包" src="docs/showcase/windows-zh.svg"></picture></a>
 </p>
 
 <p align="center">
   <a href="README.md"><strong>English</strong></a> &nbsp;·&nbsp;
   <a href="docs/guide.zh-CN.md">使用指南</a> &nbsp;·&nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.2.0">v0.2.0</a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.3.0">v0.3.0</a>
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 680px) and (prefers-color-scheme: dark)" srcset="docs/showcase/overview-narrow-zh-dark.webp">
+    <source media="(max-width: 680px)" srcset="docs/showcase/overview-narrow-zh.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/overview-zh-dark.webp">
+    <img alt="七个模拟会话的状态和时间线，可逐项查看排队、断线和新回合。" src="docs/showcase/overview-zh.webp" width="100%">
+  </picture>
+  <br>
+  <sub>7 个模拟案例 &nbsp;·&nbsp; 离线演示不读取本机会话 &nbsp;·&nbsp; <a href="docs/guide.zh-CN.md#跨会话查找">查看操作示例</a></sub>
+</p>
+
+## 刚才发在哪个会话里？
+
+打开[离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html)，按 <kbd>F</kbd>，选择倒数第二格 `04:00–04:29`。这 30 秒里，两个会话各有一条输入，只有一个启动了新回合。
+
+点「断线后提示重试」，回放会停在 `04:27` 的输入记录。想看完整经过，按两次 <kbd>Esc</kbd> 回到总览，再打开同一案例。
+
+## 这 9 秒发生了什么？
+
+下图从案例开始计时。排队记录消失后，过了 9 秒才出现新回合。
 
 <p align="center">
   <picture>
@@ -38,23 +59,20 @@
   <sub>示例回放 &nbsp;·&nbsp; <a href="docs/images/retry-zh.png">完整界面</a> &nbsp;·&nbsp; <a href="turnsignal/examples/retry.json">示例 JSON</a></sub>
 </p>
 
-## 这 9 秒发生了什么？
-
 `00:23` **排队记录消失。** 没有新的输入或回合，送达情况未知。<br>
 `00:26` **连接恢复。** 仍然看不到任务启动的记录。<br>
 `00:32` **出现新回合。** 先别重发，回到 Codex 核对触发它的消息。
 
-下载[离线演示](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-Demo.html)，双击 HTML 文件，选择「断线后提示重试」。用左右方向键逐条回看。内置 7 个模拟案例，无需联网，也不会读取你的 Codex 会话。
-
 ## 核对自己的会话
 
-完整解压 [Windows x64 便携包](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/Turn-Signal-0.2.0-windows-x64.zip)，双击 `Start.cmd`，在浏览器里选中会话。点眼睛图标可查看默认隐藏的标题。
+完整解压 [Windows x64 便携包](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip)，双击 `Start.cmd`。标题默认隐藏，点眼睛图标可在本机查看。
 
-- **已经发送**　点「最近 5 分钟」，对照你按下发送键的时间，查看输入和新回合记录。事先没有标记也能用。
-- **准备发送**　点「发送前标记」，看到确认后再回 Codex 发送。让查看器停在「最新」，观察后续变化。
-- **长时间没动静**　两分钟没有新进展时，回到 Codex 查看工具是否还在运行，或是否需要你确认。短暂变化和审批提示可能没有记录。
+- **同时跑多个任务**　按 <kbd>O</kbd> 看总览。星标置顶常用会话，按 <kbd>U</kbd> 跳到最近一条未读变化对应的会话。
+- **刚才已经发过**　按 <kbd>F</kbd> 选择发送时段。记录来自同一个五分钟快照，点任一行核对详情。
+- **准备发下一条**　点「发送前标记」，等确认后再去 Codex 发送。让查看器停在「最新」。
+- **只看关键事件**　按 <kbd>M</kbd> 跳过重复的工具活动，导出仍保留选中回放的全部事件。
 
-便携包自带 Python，启动脚本未签名。[核对 SHA-256](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.2.0/SHA256SUMS.txt) · [了解读取范围](docs/guide.zh-CN.md#读懂结果)
+便携包自带 Python，启动脚本未签名。[核对 SHA-256](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/SHA256SUMS.txt) · [了解读取范围](docs/guide.zh-CN.md#读懂结果)
 
 <details>
 <summary><strong>从源码运行，适用于带 SQLite 的 Python 3.10 及以上版本</strong></summary>

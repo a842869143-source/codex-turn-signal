@@ -2,6 +2,11 @@
 
 const offline = typeof bundled !== "undefined";
 const paths = {
+  overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  back:"M20 12H4m7-7-7 7 7 7",
+  star:"m12 2 3.15 6.5 7.1 1-5.15 5 1.2 7-6.3-3.35-6.3 3.35 1.2-7-5.15-5 7.1-1Z",
+  bell:"M6 9a6 6 0 0 1 12 0c0 3.8 1.2 6.1 2.5 7.5H3.5C5 15 6 12.8 6 9Zm4 11a2.45 2.45 0 0 0 4 0",
+  sliders:"M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0",
   fold:"M4 3.75h16q1.5 0 1.5 1.5v13.5q0 1.5-1.5 1.5H4q-1.5 0-1.5-1.5V5.25q0-1.5 1.5-1.5ZM9 4v16m7-11-3 3 3 3",
   unfold:"M4 3.75h16q1.5 0 1.5 1.5v13.5q0 1.5-1.5 1.5H4q-1.5 0-1.5-1.5V5.25q0-1.5 1.5-1.5ZM9 4v16m5-11 3 3-3 3",
   right:"m9 6 6 6-6 6", plus:"M5 12h14M12 5v14", minus:"M5 12h14",
@@ -81,6 +86,7 @@ function translate() {
   document.querySelectorAll("[data-hint]").forEach(n => hint(n,n.dataset.hint));
   hint($("scrub"),"scrub");
   hint($("latest"),"latest");
+  hint($("order"),oldest?"oldest":"newest");
 }
 const pad = n => String(n).padStart(2, "0");
 const duration = t => (t >= 3600 ? Math.floor(t/3600)+":" : "") + pad(Math.floor(t/60)%60) + ":" + pad(t%60);
@@ -91,7 +97,7 @@ const isLive = () => view?.mode === "live";
 const isDemo = () => view?.mode === "examples";
 
 let view, demoOnly = false, showNames = false, paused = false, busy = false;
-let previousLive, pending;
+let previousLive, pending, onlyKey = false;
 let filter = "all", cursor = 0, playing = null, toastTimer = 0;
 function toast(key) {
   clearTimeout(toastTimer);
@@ -115,9 +121,9 @@ function stateIcon(state) {
   if (["unknown","question"].includes(state)) return "help";
   return "alert";
 }
-function title(r) {
-  if (isDemo()) return text("ex_"+r.key);
-  if (!isLive()) return text(view.detail.trace.source === "history" ? "reviewTitle" : "importTitle");
+function title(r,context=view) {
+  if (context.mode==="examples") return text("ex_"+r.key);
+  if (context.mode!=="live") return text(context.detail.trace.source === "history" ? "reviewTitle" : "importTitle");
   return r.title || text("thread")+" "+r.key;
 }
 function uncertain(f) {
@@ -159,6 +165,7 @@ function setTheme(dark) {
   syncTheme();
 }
 function syncOrder() {
+  hint($("order"),oldest?"oldest":"newest");
   label($("order"),oldest ? "oldest" : "newest",oldest ? "up" : "down");
 }
 function setZoom(n) {
@@ -166,7 +173,7 @@ function setZoom(n) {
   renderGraph();
 }
 function renderGraph() {
-  if (!view?.detail) return;
+  if (!view?.detail || onBoard) return;
   const {trace, frames} = view.detail;
   const limit = trace.until > 0 ? Math.max(1, 2**Math.min(4,Math.floor(Math.log2(trace.until)))) : 1;
   zoom = Math.min(limit, zoom);
@@ -227,15 +234,16 @@ function renderRail() {
   const focused = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const oldScroll = list.scrollTop;
   const items = [];
-  for (const r of view.rows) {
+  const rows = view.rows.slice().sort((a,b)=>Number(followed(b))-Number(followed(a)));
+  for (const r of rows) {
     const f = r.final;
-    if (filter === "attention" && !needsReview(r)) continue;
+    if (filter === "attention" && !isReview(r)) continue;
     if (filter === "marked" && !r.marked) continue;
-    const status = uncertain(f) ? "r_unconfirmed" : "st_"+f.state;
+    const status = statusKey(f);
     if (!(title(r)+" "+text(status)).toLowerCase().includes(q)) continue;
     const n = button("thread",null,null,() => {
       closeRail();
-      if (live || isDemo()) load({selected:r.key});
+      if (live || isDemo()) openSession(r.key);
       else jump(last());
     });
     n.dataset.key = r.key;
@@ -251,6 +259,7 @@ function renderRail() {
     copy.append(name,meta);
     n.append(glyph,copy);
     if (r.marked) n.append(icon("pin"));
+    if (followed(r)) n.append(icon("star"));
     items.push(n);
   }
   list.replaceChildren(...items);
@@ -275,9 +284,12 @@ function renderRail() {
 
 function render() {
   renderRail();
+  if (!view.detail) onBoard = false;
+  overviewChrome();
   $("empty").hidden = !!view.detail;
-  $("detail").hidden = !view.detail;
-  $("save").hidden = !view.detail;
+  $("detail").hidden = onBoard || !view.detail;
+  $("save").hidden = onBoard || !view.detail;
+  if (onBoard) return;
   if (!view.detail) {
     label($("source"),"actual","radio");
     $("heading").textContent = $("heading").title = text("sessions");
@@ -289,11 +301,11 @@ function render() {
   const localReview = !isLive() && r.key === "recent";
   const origin = isLive() ? "actual" : isDemo() ? "sim" : localReview ? "reviewMode" : "imported";
   $("recent").hidden = !isLive();
-  $("returnLive").hidden = isDemo() || isLive() || offline;
-  label($("returnLive"),demoOnly ? "backExamples" : "returnLive",demoOnly ? "stack" : "radio");
+  $("returnLive").hidden = !finder && (isDemo() || isLive() || offline);
+  label($("returnLive"),finder ? "backFind" : demoOnly ? "backExamples" : "returnLive",finder ? "back" : demoOnly ? "stack" : "radio");
   label($("source"),origin,isLive() ? "radio" : isDemo() ? "stack" : "file");
   if (localReview) $("source").append(el("span","",localTime(r.captured)));
-  $("heading").textContent = $("heading").title = title(r);
+  $("heading").textContent = $("heading").title = finder ? title(finder.parent.rows.find(x=>x.key===finder.key),finder.parent) : title(r);
   $("mark").hidden = !isLive();
   label($("mark"),r.marked ? "clear" : "mark", r.marked ? "x" : "pin");
   $("mark").classList.toggle("marked",!!r.marked);
@@ -301,13 +313,16 @@ function render() {
   renderFrame();
 }
 
+function reviewGap(trace) {
+  return trace.source==="history" && trace.events.some(e=>e[1]==="gap");
+}
 function renderFrame() {
   const {trace, frames} = view.detail;
   const f = frames[cursor], r = row();
   const [headline, advice] = describe(f);
   const limited = r.missing?.length;
   const past = cursor < last();
-  const warning = view.problem === "moved" ? "moved" : limited ? "partial" :
+  const warning = reviewGap(trace) ? "partialHistory" : view.problem === "moved" ? "moved" : limited ? "partial" :
     isLive() && r.marked && f.state === "incomplete" ? "remaining" :
     isLive() && paused ? "pollHint" : null;
   const missing = {queue:text("queue"),goals:text("goal"),history:text("phase")};
@@ -352,6 +367,7 @@ function renderFrame() {
   const disconnected = !$("connection").hidden;
   $("mark").disabled = disconnected || (!r.marked && (!!limited || paused || past));
   $("recent").disabled = disconnected;
+  $("star").disabled = isLive() && (past || paused || disconnected);
   const bits = review ? [["inputCount",f.inputs],["turnCount",f.turns]] : [
     ["checkpoint", text("r_"+f.receipt)],
     ["phase",text(f.phase === "running" ? "phaseRunning" : "st_"+f.phase)],
@@ -369,7 +385,7 @@ function renderFrame() {
     if (key === "checkpoint" && f.receipt !== "none") val.classList.add(tone(f));
     $("facts").append(term,val);
   }
-  const context = review ? (r.captured ? "localReviewNote" : "reviewNote") : trace.source === "example" ?
+  const context = review ? (r.captured ? "localReviewNote" : finder?"previewWindow":"reviewNote") : trace.source === "example" ?
     "sampleHint" : isLive() && !r.marked ? "markHint" : "dataTerms";
   const tail = trace.events.some(e=>e[1]==="tail");
   const limits = isLive() && !r.marked ? " "+text("dataTerms") : "";
@@ -399,9 +415,21 @@ function eventRow(f, i, trace, captured) {
 }
 
 let logCache;
+function keyEvent(frames,i) {
+  if (i===0 || i===frames.length-1) return true;
+  const f=frames[i], prev=frames[i-1];
+  if (!["activity","assistant","tool","tool_end","edit"].includes(f.kind)) return true;
+  return ["state","phase","receipt","waiting_after_reconnect"].some(k=>f[k]!==prev[k]);
+}
+function stepIndex(dir) {
+  let i=cursor+dir;
+  if (onlyKey) while (i>0 && i<last() && !keyEvent(view.detail.frames,i)) i+=dir;
+  return i;
+}
 function renderLog() {
   const {frames,trace} = view.detail;
   $("frameCount").textContent = (cursor+1)+" / "+frames.length;
+  $("moments").setAttribute("aria-pressed",onlyKey);
   const ledger = $("ledger");
   const focus = ledger.contains(document.activeElement);
   if (frames !== logCache?.frames || logCache.lang !== lang || logCache.oldest !== oldest) {
@@ -421,6 +449,13 @@ function renderLog() {
     nodes[i].classList.toggle("future",i>cursor);
   }
   logCache.previous = cursor;
+  if (onlyKey || logCache.keys) {
+    for (let i=0;i<nodes.length;i++) {
+      // Preserve direct selections from the graph even when filtering.
+      nodes[i].hidden=onlyKey && i!==cursor && !keyEvent(frames,i);
+    }
+  }
+  logCache.keys=onlyKey;
   const active = nodes[cursor];
   if (focus) active.focus({preventScroll:true});
   const d = active.getBoundingClientRect().top - ledger.getBoundingClientRect().top;
@@ -436,7 +471,7 @@ function stop() {
   hint($("play"),"play");
 }
 function jump(index, keepPlaying=false) {
-  if (!view?.detail) return;
+  if (!view?.detail || onBoard) return;
   if (!keepPlaying) stop();
   cursor = Math.max(0,Math.min(last(),index));
   renderFrame();
@@ -448,7 +483,7 @@ function play() {
   label($("play"),null,"pause");
   hint($("play"),"stop");
   playing = setInterval(() => {
-    jump(cursor+1,true);
+    jump(stepIndex(1),true);
     if (cursor === last()) stop();
   },900/speed);
 }
@@ -460,51 +495,88 @@ function submit(url, request) {
 }
 async function load(changes={}, auto=false) {
   if (busy) {
-    if (!auto && changes.op !== "mark" && changes.op !== "clear") pending = changes;
+    if (!auto && !["mark","clear","follow","unfollow"].includes(changes.op)) pending = changes;
     else if (!auto) toast("actionError");
     return;
   }
   if (view?.mode === "replay" && !changes.mode && !changes.trace) return;
-  const request = {op:"load",names:showNames,...changes};
+  const {screen,at,...fields} = changes;
+  const request = {op:"load",names:showNames,...fields};
   if (!request.mode && view && request.op !== "replay") request.mode = view.mode;
   if (request.selected === undefined && request.mode === view?.mode) request.selected=view?.selected;
   if (request.mode !== "live" && request.mode !== undefined) request.names=false;
   if (request.op === "recent") request.names = false;
   busy = true;
+  if (screen==="find") {
+    $("findSend").disabled=true;
+    label($("findSend"),"looking","wait");
+  }
   if (!auto) stop();
   try {
     let data;
     if (offline) {
       const selected = request.selected || bundled.rows[0].key;
-      data = {mode:bundled.mode, rows:bundled.rows, selected, detail:bundled.details[selected]};
+      data = {mode:bundled.mode, rows:bundled.rows.map(r=>({...r,events:bundled.details[r.key].trace.events})),
+              selected, detail:bundled.details[selected]};
+      if (screen==="find") data.window=bundled.window;
     } else {
       const response = await submit("/api", request);
       if (!response.ok) {
-        toast(request.op === "replay" ? "import-error" : "actionError");
+        toast(request.op === "replay" ? "import-error" : screen==="find" ? "failedFind" : "actionError");
         return;
       }
       data = await response.json();
     }
     $("connection").hidden = true;
-    if (auto && (playing || cursor !== (view?.detail ? last() : 0))) return;
+    if (auto && (paused || playing || finder || $("dialog").open || cursor !== (view?.detail ? last() : 0))) return;
     const modeChanged = data.mode !== view?.mode;
+    const wasBoard = onBoard;
+    const fromFinder = !!finder;
+    // A response from before a user hid titles may still be in flight.
+    if (!showNames && data.mode==="live") for (const r of data.rows) r.title="";
+    recordChanges(data);
+    finder = null;
+    if (modeChanged || changes.mode || screen==="find") resetBoard();
+    if (screen==="find" && data.window && data.rows.length) {
+      finder={window:data.window,parent:data,slot:null};
+      delete data.window;
+      scope="matched";
+      onBoard=true;
+    } else if (screen==="detail" || data.mode==="replay") onBoard=false;
+    else if (modeChanged || changes.mode) onBoard=!changes.selected && data.rows.length>1;
+    if (screen==="detail" && request.selected) {
+      changesLog.forEach(c=>{if(data.mode==="live" && c.key===request.selected) c.seen=true;});
+    }
     if (modeChanged) {
       if (!view && data.mode === "examples") demoOnly = true;
       filter = "all";
       $("search").value = "";
       showNames = false;
       paused = false;
+      if (!$("dialog").open) $("modalBody").replaceChildren();
     }
-    const changed = modeChanged || data.selected !== view?.selected;
+    const changed = modeChanged || data.selected !== view?.selected || wasBoard !== onBoard || fromFinder;
     if (data.mode === "live") previousLive = data.selected;
     view = data;
     cursor = view.detail ? last() : 0;
+    if (at && data.selected === request.selected && view.detail) {
+      const match=view.detail.frames[at.i];
+      if (match?.kind===at.kind && match.t===at.t) cursor=at.i;
+    }
     if (changed) {
+      onlyKey = false;
       zoom = 1;
-      $("main").scrollTop = 0;
+      if (!wasBoard || !onBoard || modeChanged) $("main").scrollTop = 0;
       $("ledger").scrollTop = 0;
     }
     render();
+    if (screen==="detail" && wasBoard && !onBoard) $("overview").focus({preventScroll:true});
+    if (screen==="find" && finder) $("boardTitle").focus({preventScroll:true});
+    if (["follow","unfollow"].includes(request.op)) {
+      const starred=request.op==="follow";
+      const confirmed = row()?.key === request.selected && row()?.followed===starred;
+      toast(confirmed ? starred ? "starredHere" : "unstarred" : "actionError");
+    }
     if (request.op === "mark" || request.op === "clear") {
       const marked = request.op === "mark";
       const confirmed = row()?.key === request.selected && row()?.marked === marked;
@@ -512,11 +584,17 @@ async function load(changes={}, auto=false) {
     }
   } catch (err) {
     $("connection").hidden = false;
-    $("mark").disabled = true;
+    $("mark").disabled = $("star").disabled = true;
     $("recent").disabled = true;
+    $("findSend").disabled = true;
+    if (onBoard) overviewChrome();
     if (!(err instanceof TypeError || err.name === "TimeoutError")) throw err;
   } finally {
     busy = false;
+    if (screen==="find") {
+      label($("findSend"),"findSend","clockback");
+      $("findSend").disabled=!$("connection").hidden;
+    }
     if (pending) {
       const next = pending;
       pending = null;
@@ -647,14 +725,26 @@ $("speed").onclick = () => {
 };
 
 
-$("live").onclick = $("returnLive").onclick = () =>
+$("live").onclick = () => load({mode:"live"});
+$("returnLive").onclick = () => finder ? toggleBoard() :
   demoOnly ? load({mode:"examples"}) : load({mode:"live",selected:previousLive});
+$("overview").onclick = toggleBoard;
+$("findSend").onclick = startFind;
+$("exitFind").onclick = exitFind;
+$("inbox").onclick = inboxPanel;
+$("resetWindow").onclick = () => { finder.slot=null;scope="matched";boardRows(); };
+$("boardSearch").oninput = filterRows;
+$("boardSort").onclick = () => {prioritized=!prioritized;filterRows();};
+$("moments").onclick = () => { onlyKey=!onlyKey;stop();renderLog(); };
+$("titles").onclick = () => $("names").click();
+$("hold").onclick = () => $("pause").click();
+$("rescan").onclick = () => $("refresh").click();
 $("recent").onclick = () => load({op:"recent",selected:row().key});
 $("examples").onclick = $("tryDemo").onclick = () => load({mode:"examples"});
 $("browse").onclick = () => setRail(true);
 $("closeRail").onclick = $("cover").onclick = () => setRail(false);
-$("prev").onclick = () => jump(cursor-1);
-$("next").onclick = () => jump(cursor+1);
+$("prev").onclick = () => jump(stepIndex(-1));
+$("next").onclick = () => jump(stepIndex(1));
 $("latest").onclick = () => jump(last());
 $("scrub").oninput = e => jump(Number(e.target.value));
 $("play").onclick = play;
@@ -662,14 +752,20 @@ $("open").onclick = () => $("file").click();
 $("file").onchange = e => { importFile(e.target.files[0]); e.target.value=""; };
 $("save").onclick = exportTrace;
 $("close").onclick = () => $("dialog").close();
+$("dialog").onclose = () => { if (!$("dialog").open) $("modalBody").replaceChildren(); };
 $("help").onclick = () => {
   const body = modal("help");
   const paragraphs = offline ? ["offlineHelp","help2","stepPlayback"] :
     demoOnly ? ["help2","stepPlayback","help4"] : ["help5","help1","help2","help3","stepPlayback"];
+  if (isLive()) paragraphs.unshift("signalsHelp");
+  if (isLive() || isDemo()) paragraphs.unshift("findHelp");
+  paragraphs.push("keyHelp");
   for (const k of paragraphs) body.append(el("p","",text(k)));
   const keys = el("dl","shortcuts");
   const bindings = [["keyStep","←","→"],["keyBounds","Home","End"],["keyPlay","Space"],["keyZoom","+","−","0"]];
-  if (!$("search").parentElement.hidden) bindings.push(["keyFind","/"]);
+  bindings.push(["keyMoments","M"]);
+  if (isDemo() || isLive()) bindings.push(["keyOverview","O"],["keyFindSend","F"],["keyFind","/"]);
+  if (isLive()) bindings.push(["keyUnread","U"]);
   body.append(el("h3","",text("keys")), keys);
   for (const [name,...items] of bindings) {
     const terms = el("dd");
@@ -685,11 +781,14 @@ $("pause").onclick = () => {
   render();
 };
 $("names").onclick = () => {
-  if (busy) return;
+  if (!isLive() || (finder && !showNames)) return;
   showNames = !showNames;
   if (!showNames) {
     for (const r of view.rows) r.title = "";
+    $("boardSearch").value = $("search").value = "";
+    $("modalBody").replaceChildren();
     render();
+    return;
   }
   load();
 };
@@ -705,20 +804,29 @@ $("language").onclick = () => {
 document.addEventListener("keydown",e => {
   if ($("dialog").open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
   if (e.key === "Escape") {
-    if (e.target === $("search") && $("search").value) return;
-    closeRail();
+    if (e.target.matches("input") && e.target.value) return;
+    if (!$("cover").hidden) closeRail();
+    else if (onBoard && finder) exitFind();
+    else if (!onBoard && finder) toggleBoard();
     return;
   }
   if (e.target.matches("input,textarea,select")) return;
   if (e.key === "/" && !$("search").parentElement.hidden) {
     e.preventDefault();
-    setRail(true);
+    if (onBoard) $("boardSearch").focus();
+    else setRail(true);
     return;
   }
   if (!view?.detail || !$("cover").hidden) return;
+  const key=e.key.toLowerCase();
+  if (!e.repeat && key==="o") return toggleBoard();
+  if (!e.repeat && key==="f") return startFind();
+  if (!e.repeat && key==="u" && isLive() && !finder) return openChange(changesLog.find(c=>!c.seen));
+  if (onBoard) return;
+  if (!e.repeat && key==="m") return $("moments").click();
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
-    jump(cursor+(e.key==="ArrowLeft"?-1:1));
+    jump(stepIndex(e.key==="ArrowLeft"?-1:1));
   } else if (e.key === "Home" || e.key === "End") {
     e.preventDefault();
     jump(e.key === "Home" ? 0 : last());
@@ -745,6 +853,6 @@ refreshChrome();
 setRail(!drawer.matches,false);
 load();
 if (!offline) setInterval(()=>{
-  if (isLive() && !paused && !playing && !$("dialog").open &&
+  if (isLive() && !finder && !paused && !playing && !$("dialog").open &&
       (!view.detail || cursor===last())) load({},true);
 },4000);

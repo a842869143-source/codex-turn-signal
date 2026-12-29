@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script defer src="/i18n.js"></script>
   <script defer src="/graph.js"></script>
+  <script defer src="/overview.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -19,10 +20,10 @@
       <button id="closeRail" class="icon-only" data-icon="fold" data-hint="collapse"></button>
     </div>
     <div class="side-controls">
-      <nav class="modes">
+      <div id="railModes"><nav class="modes">
         <button id="live" data-icon="radio" data-text="live"></button>
         <button id="examples" data-icon="stack" data-text="examples"></button>
-      </nav>
+      </nav></div>
       <label class="search">
         <i data-icon="search"></i>
         <input id="search" type="search" autocomplete="off" spellcheck="false" aria-keyshortcuts="/">
@@ -51,15 +52,23 @@
   <div class="workspace" id="workspace">
     <header class="topbar">
       <button id="browse" class="icon-only" data-icon="unfold" data-hint="browse" aria-controls="rail"></button>
-      <div class="path">
+      <div id="boardBrand" hidden>
+        <img src="/signal.svg" alt="" width="31" height="31">
+        <strong>Turn Signal</strong><span>for Codex</span>
+      </div>
+      <div id="boardModes" hidden></div>
+      <div class="path" id="path">
+        <button id="overview" class="flat" data-icon="overview" data-text="overview" data-hint="overviewHint" aria-keyshortcuts="o" hidden></button>
         <span id="source"></span><i class="divider" data-icon="right"></i>
         <h1 id="heading"></h1>
+        <button id="star" class="icon-only" data-icon="star" hidden></button>
       </div>
       <div class="commands">
         <button id="open" data-hint="open" data-icon="folder" data-text="open" class="flat"></button>
         <input type="file" hidden id="file" accept=".json,application/json">
         <button id="save" data-hint="export" data-icon="export" data-text="export" hidden></button>
         <span class="rule"></span>
+        <button id="inbox" class="icon-only" data-hint="inbox" hidden></button>
         <button id="language" class="icon-only" data-icon="translate" data-hint="language"></button>
         <button id="theme" class="icon-only" data-icon="moon" data-hint="dark"></button>
         <button id="help" class="icon-only" data-icon="help" data-hint="help"></button>
@@ -70,6 +79,84 @@
     </div>
     <main id="main">
       <div class="wrap">
+        <section id="board" aria-labelledby="boardTitle" hidden>
+          <div class="board-head">
+            <div class="board-intro">
+              <h1 id="boardTitle" tabindex="-1"></h1>
+              <p id="boardNote"></p>
+            </div>
+            <svg id="motif" viewBox="0 0 372 84" role="presentation" aria-hidden="true" hidden>
+              <defs>
+                <linearGradient id="inkflow">
+                  <stop offset="0" stop-color="var(--delivery)" stop-opacity="0"/>
+                  <stop offset=".28" stop-color="var(--delivery)"/>
+                  <stop offset=".6" stop-color="var(--phase)"/>
+                  <stop offset=".76" stop-color="var(--progress)"/>
+                  <stop offset="1" stop-color="var(--progress)" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <g fill="none" stroke="url(#inkflow)" stroke-width=".85">
+                <path d="M0 42C40 42 56 42 76 42S99 7 125 7S180 77 208 77S236 20 264 20S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S100 10 127 10S182 74 210 74S237 22 265 22S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S101 13 129 13S184 71 212 71S238 23 266 23S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S102 16 132 16S186 69 214 69S240 25 267 25S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S103 19 134 19S188 66 216 66S241 27 268 27S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S104 22 136 22S190 63 218 63S242 29 269 29S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S105 25 138 25S192 60 220 60S243 30 270 30S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S106 28 140 28S194 58 222 58S245 32 271 32S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S107 31 142 31S196 55 224 55S246 34 272 34S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S109 34 145 34S198 52 226 52S247 36 274 36S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S110 37 147 37S200 49 227 49S248 37 275 37S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S111 40 149 40S202 46 229 46S249 39 276 39S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S112 43 151 43S204 44 231 44S251 41 277 41S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S113 46 153 46S206 41 233 41S252 42 278 42S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S114 49 155 49S208 38 235 38S253 44 279 44S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S115 52 158 52S210 35 237 35S254 46 280 46S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S116 55 160 55S212 33 239 33S256 48 281 48S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S117 58 162 58S214 30 241 30S257 49 282 49S327 42 372 42"/>
+                <path d="M0 42C40 42 56 42 76 42S118 61 164 61S216 27 243 27S258 51 283 51S327 42 372 42"/>
+              </g>
+            </svg>
+            <div class="board-tools">
+              <div id="liveTools" hidden>
+                <button id="titles" class="icon-only" data-icon="eye" data-hint="names"></button>
+                <button id="hold" class="icon-only" data-icon="pause" data-hint="pause"></button>
+                <button id="rescan" class="icon-only" data-icon="refresh" data-hint="refresh"></button>
+              </div>
+              <button class="primary" id="findSend" data-icon="clockback" data-text="findSend" aria-keyshortcuts="f"></button>
+              <button id="exitFind" class="back" data-icon="back" data-text="overview" hidden></button>
+            </div>
+          </div>
+          <section id="finder" aria-labelledby="windowTitle" hidden>
+            <div class="window-intro">
+              <h2 id="windowTitle"></h2>
+              <span id="windowStats"></span>
+              <button id="resetWindow" class="flat" data-text="resetWindow"></button>
+            </div>
+            <div id="buckets" role="group"></div>
+            <div id="windowAxis"></div>
+            <p id="windowNote"></p>
+          </section>
+          <div class="board-bar">
+            <div class="board-controls">
+              <nav id="scopes"></nav>
+              <div class="board-queries">
+                <label class="search">
+                  <i data-icon="search"></i>
+                  <input id="boardSearch" type="search" autocomplete="off" spellcheck="false" aria-keyshortcuts="/">
+                  <kbd>/</kbd>
+                </label>
+                <button id="boardSort" class="icon-only" data-icon="down"></button>
+              </div>
+            </div>
+            <div class="board-columns" aria-hidden="true" id="columnTitles"></div>
+          </div>
+          <div id="sessions"></div>
+          <footer class="legend">
+            <div id="legend"></div>
+            <div class="privacy"><i data-icon="shield"></i><span data-text="local"></span></div>
+          </footer>
+        </section>
         <section id="empty" hidden>
           <div class="empty-art" aria-hidden="true"><i data-icon="empty"></i></div>
           <h2 id="emptyTitle"></h2><p id="emptyBody"></p>
@@ -120,6 +207,7 @@
               <header class="panel-title">
                 <h2 id="logTitle" data-text="evidence"></h2>
                 <span id="frameCount"></span>
+                <button id="moments" class="flat" data-icon="sliders" data-text="moments" data-hint="momentsHint" aria-pressed="false" aria-keyshortcuts="m"></button>
                 <button id="order" class="flat" data-icon="down" data-text="newest"></button>
               </header>
               <div id="ledger"></div>
