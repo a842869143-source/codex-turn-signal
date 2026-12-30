@@ -1,7 +1,12 @@
 "use strict";
 
 const offline = typeof bundled !== "undefined";
+const writeOffline = offline && globalThis.crypto?.subtle ?
+  offlineWriter(document.currentScript.textContent,document.querySelector("style").textContent,viewerShell) : null;
 const paths = {
+  compare:"M6 6v12m12-12v12M3 5h6v4H3zM15 15h6v4h-6zM10 12h4",
+  swap:"M3 8h17l-4-4M21 16H4l4 4",
+  focus:"M8 4H4v16h4M16 4h4v16h-4M9 12h6",
   overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   back:"M20 12H4m7-7-7 7 7 7",
   star:"m12 2 3.15 6.5 7.1 1-5.15 5 1.2 7-6.3-3.35-6.3 3.35 1.2-7-5.15-5 7.1-1Z",
@@ -84,6 +89,7 @@ function translate() {
   document.documentElement.lang = lang ? "zh-CN" : "en";
   document.querySelectorAll("[data-icon], [data-text]").forEach(n => label(n,n.dataset.text,n.dataset.icon));
   document.querySelectorAll("[data-hint]").forEach(n => hint(n,n.dataset.hint));
+  setupFilters();
   hint($("scrub"),"scrub");
   hint($("latest"),"latest");
   hint($("order"),oldest?"oldest":"newest");
@@ -98,6 +104,12 @@ const isDemo = () => view?.mode === "examples";
 
 let view, demoOnly = false, showNames = false, paused = false, busy = false;
 let previousLive, pending, onlyKey = false;
+let retryRead, needsSelection = false, restoreBoard = false;
+function returnKey() {
+  if (finder) return "backFind";
+  if (offline && bundled.mode==="replay") return "backReport";
+  return demoOnly ? "backExamples" : "returnLive";
+}
 let filter = "all", cursor = 0, playing = null, toastTimer = 0;
 function toast(key) {
   clearTimeout(toastTimer);
@@ -143,6 +155,7 @@ function describe(f) {
   if (["conflict","incomplete","approval","question"].includes(f.state)) {
     return ["title_"+f.state, f.state];
   }
+  if (f.queued && ["new_turn","new_input"].includes(f.receipt)) return ["both_"+f.receipt,"both"];
   if (f.queued || f.receipt === "pending") return ["r_pending","queued"];
   if (f.receipt === "unconfirmed") return ["r_unconfirmed","unconfirmed"];
   if (["quota","error","interrupted","goal"].includes(f.state)) {
@@ -181,7 +194,7 @@ function renderGraph() {
   $("fit").textContent = zoom+"×";
   $("less").disabled = $("fit").disabled = zoom === 1;
   $("more").disabled = zoom === limit;
-  drawGraph($("graph"),trace,frames,cursor,jump,text,format,zoom,$("tip"));
+  drawGraph($("graph"),trace,frames,cursor,jump,text,format,zoom,$("tip"),anchor);
 }
 function refreshChrome() {
   syncTheme();
@@ -208,7 +221,6 @@ function renderRail() {
   const live = isLive();
   $("live").setAttribute("aria-pressed", live);
   $("examples").setAttribute("aria-pressed", isDemo());
-  $("open").hidden = offline;
   $("live").hidden = offline || demoOnly;
   $("examples").hidden = offline && !isDemo();
   document.querySelector(".modes").hidden = offline || demoOnly;
@@ -289,6 +301,10 @@ function render() {
   $("empty").hidden = !!view.detail;
   $("detail").hidden = onBoard || !view.detail;
   $("save").hidden = onBoard || !view.detail;
+  $("health").hidden = !isLive();
+  $("maskTitles").hidden = !showNames || onBoard || !view.detail;
+  $("movedNotice").hidden = !needsSelection || !isLive() || !onBoard || !!finder;
+  if (onBoard || !view.detail) $("mark").disabled = true;
   if (onBoard) return;
   if (!view.detail) {
     label($("source"),"actual","radio");
@@ -301,8 +317,8 @@ function render() {
   const localReview = !isLive() && r.key === "recent";
   const origin = isLive() ? "actual" : isDemo() ? "sim" : localReview ? "reviewMode" : "imported";
   $("recent").hidden = !isLive();
-  $("returnLive").hidden = !finder && (isDemo() || isLive() || offline);
-  label($("returnLive"),finder ? "backFind" : demoOnly ? "backExamples" : "returnLive",finder ? "back" : demoOnly ? "stack" : "radio");
+  $("returnLive").hidden = !finder && (isDemo() || isLive() || (offline && bundled.mode==="replay" && !view.imported));
+  label($("returnLive"),returnKey(),finder || offline ? "back" : demoOnly ? "stack" : "radio");
   label($("source"),origin,isLive() ? "radio" : isDemo() ? "stack" : "file");
   if (localReview) $("source").append(el("span","",localTime(r.captured)));
   $("heading").textContent = $("heading").title = finder ? title(finder.parent.rows.find(x=>x.key===finder.key),finder.parent) : title(r);
@@ -334,7 +350,7 @@ function renderFrame() {
   $("timeNote").textContent = text("activeView");
   $("timeNote").title = text("past");
   const review = trace.source === "history";
-  const verdict = f.state === "history" ? counts(f) : text(headline);
+  const verdict = frameLabel(f);
   const tip = text("why_"+advice);
   if ($("result").textContent !== verdict) $("result").textContent = verdict;
   if ($("recommendation").textContent !== tip) $("recommendation").textContent = tip;
@@ -349,11 +365,14 @@ function renderFrame() {
   // The badge should add context, not repeat the headline.
   $("state").hidden = uncertain(f) || (!quiet && (headline === "title_"+f.state || f.state === "queued"));
   $("timelineTitle").textContent = text(trace.clock === "steps" ? "stepAxis" : "timeline");
+  const comparing = anchor!==null;
   if (isLive()) {
-    $("pollText").textContent = text(paused ? "paused" : past ? "pastPoll" : "auto");
-    $("poll").classList.toggle("paused",paused || past);
+    $("pollText").textContent = text(comparing ? "compareHeld" : paused ? "paused" : past ? "pastPoll" : "auto");
+    $("poll").classList.toggle("paused",paused || past || comparing);
+    $("pause").disabled = $("refresh").disabled = comparing;
   }
   renderGraph();
+  renderComparison();
   $("position").replaceChildren(el("b","",format(f.t)), el("span","","/"), el("span","total",format(trace.until)));
   $("position").classList.toggle("long",format(trace.until).length > 6);
   $("scrub").max = last();
@@ -365,9 +384,9 @@ function renderFrame() {
   $("next").disabled = $("latest").disabled = !past;
   $("play").disabled = $("speed").disabled = !last();
   const disconnected = !$("connection").hidden;
-  $("mark").disabled = disconnected || (!r.marked && (!!limited || paused || past));
+  $("mark").disabled = disconnected || comparing || needsSelection || (!r.marked && (!!limited || paused || past));
   $("recent").disabled = disconnected;
-  $("star").disabled = isLive() && (past || paused || disconnected);
+  $("star").disabled = isLive() && (past || paused || disconnected || comparing);
   const bits = review ? [["inputCount",f.inputs],["turnCount",f.turns]] : [
     ["checkpoint", text("r_"+f.receipt)],
     ["phase",text(f.phase === "running" ? "phaseRunning" : "st_"+f.phase)],
@@ -401,8 +420,7 @@ const eventIcons = {
 };
 function eventRow(f, i, trace, captured) {
   const n = button("event",null,null,() => jump(i));
-  const when = captured ? new Date((captured - trace.until + f.t)*1000) : null;
-  const stamp = when ? [when.getHours(),when.getMinutes(),when.getSeconds()].map(pad).join(":") : format(f.t);
+  const stamp = eventStamp(f,trace,captured);
   const mark = el("i","log-icon "+signalLane(f.kind));
   mark.append(icon(eventIcons[f.kind] || "pulse"));
   n.append(el("time","",stamp),mark,el("span","",text("ev_"+f.kind)));
@@ -428,7 +446,6 @@ function stepIndex(dir) {
 }
 function renderLog() {
   const {frames,trace} = view.detail;
-  $("frameCount").textContent = (cursor+1)+" / "+frames.length;
   $("moments").setAttribute("aria-pressed",onlyKey);
   const ledger = $("ledger");
   const focus = ledger.contains(document.activeElement);
@@ -449,14 +466,9 @@ function renderLog() {
     nodes[i].classList.toggle("future",i>cursor);
   }
   logCache.previous = cursor;
-  if (onlyKey || logCache.keys) {
-    for (let i=0;i<nodes.length;i++) {
-      // Preserve direct selections from the graph even when filtering.
-      nodes[i].hidden=onlyKey && i!==cursor && !keyEvent(frames,i);
-    }
-  }
-  logCache.keys=onlyKey;
+  updateLedger(nodes,frames);
   const active = nodes[cursor];
+  if (active.hidden) return;
   if (focus) active.focus({preventScroll:true});
   const d = active.getBoundingClientRect().top - ledger.getBoundingClientRect().top;
   if (d < -1 || d + active.offsetHeight > ledger.clientHeight+1) {
@@ -493,17 +505,30 @@ function submit(url, request) {
     body:JSON.stringify(request),signal:AbortSignal.timeout(8000)
   });
 }
+function connectionLost(request,screen) {
+  // A write may already have reached the server. Retry only the read.
+  const write=["mark","clear","follow","unfollow"].includes(request.op);
+  retryRead=write ? {mode:"live",selected:onBoard ? view?.selected : request.selected} :
+    {op:request.op,mode:request.mode,selected:request.selected,screen};
+  if (retryRead.mode===view?.mode) delete retryRead.mode;
+  $("connection").hidden = false;
+  $("mark").disabled = $("star").disabled = true;
+  $("recent").disabled = $("findSend").disabled = true;
+  if (onBoard && view) overviewChrome();
+}
 async function load(changes={}, auto=false) {
   if (busy) {
     if (!auto && !["mark","clear","follow","unfollow"].includes(changes.op)) pending = changes;
     else if (!auto) toast("actionError");
     return;
   }
-  if (view?.mode === "replay" && !changes.mode && !changes.trace) return;
-  const {screen,at,...fields} = changes;
+  if (view?.mode === "replay" && !changes.mode && !changes.localDetail) return;
+  const {screen,at,study,localDetail,...fields} = changes;
+  const version=namesVersion;
   const request = {op:"load",names:showNames,...fields};
   if (!request.mode && view && request.op !== "replay") request.mode = view.mode;
-  if (request.selected === undefined && request.mode === view?.mode) request.selected=view?.selected;
+  if (request.selected === undefined && request.mode === view?.mode)
+    request.selected=view?.selected ?? (request.mode==="live" ? previousLive : undefined);
   if (request.mode !== "live" && request.mode !== undefined) request.names=false;
   if (request.op === "recent") request.names = false;
   busy = true;
@@ -514,26 +539,41 @@ async function load(changes={}, auto=false) {
   if (!auto) stop();
   try {
     let data;
-    if (offline) {
-      const selected = request.selected || bundled.rows[0].key;
+    if (localDetail) {
+      data = {mode:"replay",selected:"import",detail:localDetail,imported:true,
+        rows:[{key:"import",final:localDetail.frames.at(-1),events:localDetail.trace.events}]};
+    } else if (offline) {
+      const selected = bundled.details[request.selected] ? request.selected : bundled.rows[0].key;
       data = {mode:bundled.mode, rows:bundled.rows.map(r=>({...r,events:bundled.details[r.key].trace.events})),
               selected, detail:bundled.details[selected]};
       if (screen==="find") data.window=bundled.window;
     } else {
       const response = await submit("/api", request);
+      if (response.status>=500) {
+        connectionLost(request,screen);
+        return;
+      }
       if (!response.ok) {
-        toast(request.op === "replay" ? "import-error" : screen==="find" ? "failedFind" : "actionError");
+        toast(screen==="find" ? "failedFind" : "actionError");
         return;
       }
       data = await response.json();
     }
+    if (auto && (paused || playing || finder || anchor!==null || $("dialog").open ||
+        cursor !== (view?.detail ? last() : 0))) return;
     $("connection").hidden = true;
-    if (auto && (paused || playing || finder || $("dialog").open || cursor !== (view?.detail ? last() : 0))) return;
+    retryRead = undefined;
     const modeChanged = data.mode !== view?.mode;
     const wasBoard = onBoard;
     const fromFinder = !!finder;
     // A response from before a user hid titles may still be in flight.
-    if (!showNames && data.mode==="live") for (const r of data.rows) r.title="";
+    if (data.mode==="live") {
+      if (!showNames) for (const r of data.rows) r.title="";
+      else if (version!==namesVersion) {
+        const current=new Map(view.rows.map(r=>[r.key,r.title]));
+        for (const r of data.rows) r.title=current.get(r.key) || "";
+      }
+    }
     recordChanges(data);
     finder = null;
     if (modeChanged || changes.mode || screen==="find") resetBoard();
@@ -544,26 +584,50 @@ async function load(changes={}, auto=false) {
       onBoard=true;
     } else if (screen==="detail" || data.mode==="replay") onBoard=false;
     else if (modeChanged || changes.mode) onBoard=!changes.selected && data.rows.length>1;
-    if (screen==="detail" && request.selected) {
+    if (data.mode==="live") {
+      // A transient outage is not evidence that the previous choice left.
+      if (data.problem==="unavailable") {
+        restoreBoard = restoreBoard || wasBoard;
+        if (request.selected) previousLive=request.selected;
+      } else {
+        if (data.problem==="moved" || (request.selected && data.selected!==request.selected))
+          needsSelection=true;
+        else if (screen==="detail" && request.selected) needsSelection=false;
+        const firstChoices=isLive() && !view.detail && !request.selected && data.rows.length>1;
+        if (firstChoices || needsSelection || (restoreBoard && screen!=="detail")) onBoard=true;
+        restoreBoard=false;
+        previousLive=needsSelection ? undefined : data.selected;
+      }
+    }
+    if (screen==="detail" && request.selected && !onBoard) {
       changesLog.forEach(c=>{if(data.mode==="live" && c.key===request.selected) c.seen=true;});
     }
     if (modeChanged) {
       if (!view && data.mode === "examples") demoOnly = true;
       filter = "all";
       $("search").value = "";
+      namesVersion++;
       showNames = false;
       paused = false;
       if (!$("dialog").open) $("modalBody").replaceChildren();
     }
     const changed = modeChanged || data.selected !== view?.selected || wasBoard !== onBoard || fromFinder;
-    if (data.mode === "live") previousLive = data.selected;
     view = data;
     cursor = view.detail ? last() : 0;
+    if (offline && !localDetail && !finder && bundled.position) {
+      cursor=bundled.position[0];
+    }
     if (at && data.selected === request.selected && view.detail) {
       const match=view.detail.frames[at.i];
       if (match?.kind===at.kind && match.t===at.t) cursor=at.i;
     }
-    if (changed) {
+    if (changed || localDetail || changes.mode || screen==="detail" || screen==="find") {
+      resetInspection();
+      if (study && data.mode==="examples" && data.selected==="retry") studyRetry();
+      if (offline && !localDetail && bundled.position?.length===2) {
+        anchor=bundled.position[1];
+        rangeFocused=true;
+      }
       onlyKey = false;
       zoom = 1;
       if (!wasBoard || !onBoard || modeChanged) $("main").scrollTop = 0;
@@ -583,11 +647,7 @@ async function load(changes={}, auto=false) {
       toast(confirmed ? (marked ? "markOK" : "cleared") : "actionError");
     }
   } catch (err) {
-    $("connection").hidden = false;
-    $("mark").disabled = $("star").disabled = true;
-    $("recent").disabled = true;
-    $("findSend").disabled = true;
-    if (onBoard) overviewChrome();
+    connectionLost(request,screen);
     if (!(err instanceof TypeError || err.name === "TimeoutError")) throw err;
   } finally {
     busy = false;
@@ -605,6 +665,7 @@ async function load(changes={}, auto=false) {
 
 function modal(titleKey) {
   stop();
+  $("dialog").dataset.panel=titleKey;
   $("modalTitle").textContent = text(titleKey);
   const body = $("modalBody");
   body.replaceChildren();
@@ -621,21 +682,14 @@ function saveFile(blob, name) {
   $("dialog").close();
 }
 function exportTrace() {
-  const {trace,frames} = view.detail;
-  const f = frames.at(-1);
+  const {trace} = view.detail;
   const report = JSON.stringify(trace,null,2);
-  const markdown = [
-    "### "+text("traceInfo"),"",
-    "- "+text("source")+" — "+trace.source,
-    "- "+text("events")+" — "+trace.events.length,
-    "- "+text("state")+" — "+text("st_"+f.state)+" ("+f.state+")",
-    trace.source === "history" ? "- "+counts(f) :
-      "- "+text("checkpoint")+" — "+text("r_"+f.receipt)+" ("+f.receipt+")",
-    "",text("why_"+describe(f)[1]),"",
-    ...trace.events.slice(-12).map(([t,k])=>"- "+format(t)+"  "+k)
-  ].join("\n");
+  const markdown = issueSummary();
   const body = modal("export");
   body.append(el("p","",text("privacy")),el("p","fine",text("exportAll")));
+  const summary=el("pre","",markdown);
+  summary.id="summaryText";
+  summary.tabIndex=0;
   const preview = el("details");
   preview.append(el("summary","",text("preview")),el("pre","",report));
   const actions = el("div","actions");
@@ -652,25 +706,41 @@ function exportTrace() {
       n.select();
     }
   }));
-  if (!offline) actions.append(button("", "downloadHtml", "file", async () => {
+  actions.append(button("","saveMarkdown","file",()=>
+    saveFile(new Blob([markdown+"\n"],{type:"text/markdown;charset=utf-8"}),"observation.turnsignal.md")
+  ));
+  const position=anchor===null ? [cursor] : [cursor,anchor];
+  if (!offline || writeOffline) actions.append(button("", "downloadHtml", "file", async e => {
+    const control=e.currentTarget;
+    control.disabled=true;
     try {
-      const response = await submit("/viewer", trace);
-      if (!response.ok) throw new Error();
-      saveFile(await response.blob(), "observation.turnsignal.html");
-    } catch { toast("saveError"); }
+      let blob;
+      if (offline) blob=await writeOffline(trace,position);
+      else {
+        const response=await submit("/viewer",{trace,position});
+        if (!response.ok) throw new Error();
+        blob=await response.blob();
+      }
+      if (control.isConnected && $("dialog").open) saveFile(blob,"observation.turnsignal.html");
+    } catch {
+      if (control.isConnected) {
+        control.disabled=false;
+        body.append(el("p","fine",text("saveError")));
+      }
+    }
   }));
   actions.append(button("primary","download","export",() =>
     saveFile(new Blob([report+"\n"], {type:"application/json"}),"observation.turnsignal.json")
   ));
-  body.append(preview,actions);
+  body.append(summary,preview,actions);
 }
 async function importFile(file) {
   if (!file) return;
   try {
     if (file.size > 65536) throw new Error();
-    const trace = JSON.parse(await file.text());
-    if (trace?.format !== "turn-signal/1" || !Array.isArray(trace.events)) throw new Error();
-    await load({op:"replay",trace});
+    const localDetail = readLocalTrace(await file.text());
+    closeRail();
+    await load({op:"replay",localDetail});
   } catch {
     toast("import-error");
   }
@@ -727,7 +797,7 @@ $("speed").onclick = () => {
 
 $("live").onclick = () => load({mode:"live"});
 $("returnLive").onclick = () => finder ? toggleBoard() :
-  demoOnly ? load({mode:"examples"}) : load({mode:"live",selected:previousLive});
+  offline ? load({mode:bundled.mode}) : demoOnly ? load({mode:"examples"}) : load({mode:"live",selected:previousLive});
 $("overview").onclick = toggleBoard;
 $("findSend").onclick = startFind;
 $("exitFind").onclick = exitFind;
@@ -759,11 +829,12 @@ $("help").onclick = () => {
     demoOnly ? ["help2","stepPlayback","help4"] : ["help5","help1","help2","help3","stepPlayback"];
   if (isLive()) paragraphs.unshift("signalsHelp");
   if (isLive() || isDemo()) paragraphs.unshift("findHelp");
-  paragraphs.push("keyHelp");
+  paragraphs.push("comparisonHelp","keyHelp");
   for (const k of paragraphs) body.append(el("p","",text(k)));
   const keys = el("dl","shortcuts");
   const bindings = [["keyStep","←","→"],["keyBounds","Home","End"],["keyPlay","Space"],["keyZoom","+","−","0"]];
-  bindings.push(["keyMoments","M"]);
+  bindings.unshift(["quick","Ctrl / ⌘","K"]);
+  bindings.push(["keyMoments","M"],["compare","C"]);
   if (isDemo() || isLive()) bindings.push(["keyOverview","O"],["keyFindSend","F"],["keyFind","/"]);
   if (isLive()) bindings.push(["keyUnread","U"]);
   body.append(el("h3","",text("keys")), keys);
@@ -773,24 +844,12 @@ $("help").onclick = () => {
     keys.append(el("dt","",text(name)),terms);
   }
 };
-$("retry").onclick = () => load();
+$("retry").onclick = () => load(retryRead);
 $("refresh").onclick = () => load();
 $("pause").onclick = () => {
   paused = !paused;
   if (!paused) load();
   render();
-};
-$("names").onclick = () => {
-  if (!isLive() || (finder && !showNames)) return;
-  showNames = !showNames;
-  if (!showNames) {
-    for (const r of view.rows) r.title = "";
-    $("boardSearch").value = $("search").value = "";
-    $("modalBody").replaceChildren();
-    render();
-    return;
-  }
-  load();
 };
 $("mark").onclick = () => load({op:row().marked?"clear":"mark"});
 $("search").oninput = () => renderRail();
@@ -802,7 +861,14 @@ $("language").onclick = () => {
   if (view) render();
 };
 document.addEventListener("keydown",e => {
-  if ($("dialog").open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  if ($("dialog").open || e.altKey || e.isComposing) return;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key.toLowerCase()==="k" && !e.shiftKey && view) {
+      e.preventDefault();
+      openPalette();
+    }
+    return;
+  }
   if (e.key === "Escape") {
     if (e.target.matches("input") && e.target.value) return;
     if (!$("cover").hidden) closeRail();
@@ -823,6 +889,7 @@ document.addEventListener("keydown",e => {
   if (!e.repeat && key==="f") return startFind();
   if (!e.repeat && key==="u" && isLive() && !finder) return openChange(changesLog.find(c=>!c.seen));
   if (onBoard) return;
+  if (!e.repeat && key==="c") return $("compare").click();
   if (!e.repeat && key==="m") return $("moments").click();
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
@@ -840,19 +907,21 @@ document.addEventListener("keydown",e => {
 });
 document.addEventListener("dragover",e => {
   e.preventDefault();
-  if (!offline && !$("dialog").open) $("drop").hidden=false;
+  if (!$("dialog").open) $("drop").hidden=false;
 });
 document.addEventListener("dragleave",e => {if (!e.relatedTarget) $("drop").hidden=true;});
 document.addEventListener("drop",e=>{
   e.preventDefault();$("drop").hidden=true;
-  if (!offline && !$("dialog").open) importFile(e.dataTransfer.files[0]);
+  if (!$("dialog").open) importFile(e.dataTransfer.files[0]);
 });
+bindReview();
+bindCommands();
 new ResizeObserver(renderGraph).observe($("graph"));
 translate();
 refreshChrome();
 setRail(!drawer.matches,false);
 load();
 if (!offline) setInterval(()=>{
-  if (isLive() && !finder && !paused && !playing && !$("dialog").open &&
+  if (isLive() && !finder && anchor===null && !paused && !playing && !$("dialog").open &&
       (!view.detail || cursor===last())) load({},true);
 },4000);

@@ -47,7 +47,20 @@ The message at 00:33 is still visible, so the appropriate advice is still to che
 
 The offline library aligns the seven example endings at five minutes. Press `F` and select `04:00–04:29`. The two inputs in that interval belong to **different sessions**. A turn start in one session is never evidence for delivery in the other. Open either result and export it. The export should contain only that session's complete five-minute trace.
 
+## Compare two observations
+
+Open **Compare 9 seconds** or generate the same selection from the repository root.
+
+```sh
+python -m turnsignal html turnsignal/examples/retry.json --compare 4 --frame 6 > review.html
+```
+
+Frame 4 has an uncertain receipt. Frame 6 contains a new turn. The interval has one reconnect and one new turn but zero new inputs. Move right once to see the input at `00:33`. A turn alone cannot identify the original message. The report opens at `00:32` and retains the rest of the trace through `01:06`.
+
 ## How this fits with other tools
+
+- [Orca](https://github.com/stablyai/orca) makes workspaces reachable from one search. [OpenCode](https://opencode.ai/docs/tui/) surfaces commands for the current view. Here `Ctrl+K` can open a visible session, move to a timestamp or find an action. A checkpoint still requires a deliberate click.
+- [Playwright Trace Viewer](https://playwright.dev/docs/trace-viewer) connects a selected time span with an event list. Turn Signal uses indices so that two events within one second can be compared. Its range filter leaves the underlying trace intact.
 
 - [CodexMonitor](https://github.com/Dimillian/CodexMonitor) provides a workspace and session manager. Use Turn Signal alongside a client when you need a separate record of a disputed send.
 - [cmux](https://github.com/manaflow-ai/cmux) brings agent notifications into a terminal workspace. Turn Signal keeps an in-tab list of observed state changes. Opening an entry takes you to the session without sending a command.

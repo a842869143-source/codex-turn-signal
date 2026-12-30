@@ -14,7 +14,7 @@ A trace is a JSON object. The viewer computes its judgment again from the events
 }
 ```
 
-These are the only five keys. The input file limit for JSON is 64 KiB. The API also limits the entire request, including its wrapper, to 64 KiB. The viewer serializes validated data without additional user fields.
+All five keys are required. Duplicate fields are rejected. The input file limit for JSON is 64 KiB. The API also limits the entire request, including its wrapper, to 64 KiB. The viewer serializes validated data without additional user fields.
 
 | Field | Values |
 | --- | --- |
@@ -43,12 +43,20 @@ A history trace begins with `[0,"window"]`, lasts 300 seconds and can contain on
 
 ## Interpretation
 
-The reducer adds a final `snapshot` frame at `until`. A trace with N events has CLI frame indices 0 through N. The last frame can change to `quiet` even when the last activity event looked healthy. During playback, the event log shows the state at each event. The extra snapshot is computed and never serialized.
+The reducer adds a final `snapshot` frame at `until`. A trace with N events has CLI frame indices 0 through N. The last frame can change to `quiet` even when the last activity event looked healthy. During playback, the event log shows the state at each event. The extra snapshot is computed and stays outside trace JSON. The HTML viewer embeds derived frames for display.
 
 - `phase` tracks the underlying turn. `state` prioritizes missing evidence, queue conflicts, explicit waits, queued work, a goal that remains active after a turn or with no known turn, then silence and the underlying phase. Interrupted and error phases stay visible even if a goal continues.
 - `receipt` starts at `none`. A mark changes it to `watching` or `pending`. A pending queue that disappears without new turn or input evidence produces `unconfirmed`. An input can produce `new_input`. A new turn takes precedence as `new_turn`. No value confirms delivery of specific text.
 - `silence` is the elapsed time since recorded work. For a running turn, 120 seconds without observed progress counts as quiet. Untimed streams have no silence estimate. A link event never resets this clock.
 - A gap supersedes the normal judgment and remains visible until a new observation begins. A tail marker declares a known display limit and allows continued observation. Traces are descriptive. They are neither signed nor proof of an action.
+
+## Selection and sharing
+
+The log displays positions starting at one. CLI indices start at zero. Event five in the retry log is frame `4`. The HTML selection is a list of one or two integer indices, cursor B first and optional anchor A second. It stays outside the five-key trace. The local `POST /viewer` accepts either a trace or an object with exactly `trace` and `position`. Negative indices, booleans, fractional values and indices beyond the snapshot are rejected.
+
+The log includes both endpoints. Counts measure new evidence after the earlier frame and include the later frame. The snapshot adds no event. Ties follow array order. Filters leave the complete trace available in JSON and HTML. Markdown reports a bounded selection of key events and states with zero-based indices.
+
+A queue entry and a receipt of `new_turn` or `new_input` can coexist. They may refer to different messages.
 
 ## Desktop reader
 
@@ -68,6 +76,22 @@ Marks and stars live in the local server process and are shared by tabs opened a
 The interval narrows the results and positions the replay. It leaves the underlying five-minute trace intact. The local capture time, temporary session number, title, star and change list are outside the trace format. An export always contains a single trace.
 
 Use `python -m turnsignal check` to distinguish a supported set of records from unavailable data. Exit 0 means no missing sources on sampled rows. An empty list does not validate the schemas. Exit 1 means some sources are missing. Exit 2 indicates an unreadable catalog or invalid command. If sources are missing, check the data directory and whether Codex has finished starting. Do not edit or delete database files to troubleshoot the reader. Try `demo` or the file converter instead.
+
+### Reader diagnostics
+
+`python -m turnsignal check --details` checks each source even when the session list is empty. In Live use **Check data sources**. Neither check advances a checkpoint.
+
+```json
+{"status":"partial","sessions":2,"sources":{"catalog":"ok","history":"ok","queue":"busy","goals":"missing"}}
+```
+
+| Status | Exit | Interpretation |
+| --- | --- | --- |
+| `ready` | 0 | All four sources were readable for these checks. Zero sessions is possible. |
+| `partial` | 1 | The catalog was readable. At least one other check was limited. |
+| `unavailable` | 2 | The catalog was unavailable. The count is null. Other stores are checked separately. |
+
+Each source reports `ok`, `missing`, `busy`, `incompatible`, `unreadable`, `partial` or `legacy`. The last code means only the older JSON queue is available. A working primary queue and an absent mirror suffice. A broken mirror alongside a working queue can leave the result partial. The check samples at most 24 recent eligible sessions. It cannot establish that every record is present.
 
 ## Converting JSONL
 

@@ -15,6 +15,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("runtime/turnsignal/examples/" + example + ".json", files)
         self.assertIn("LICENSE", files)
         self.assertIn("Start.cmd", files)
+        self.assertIn("runtime/turnsignal/health.py", files)
         self.assertIn("Demo.cmd", files)
         for name in files:
             self.assertNotIn("..", Path(name).parts)

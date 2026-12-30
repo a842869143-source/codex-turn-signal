@@ -23,6 +23,20 @@ class CommandTests(unittest.TestCase):
             self.assertNotIn(b"secret", result.stderr)
             self.assertNotIn(b"Traceback", result.stderr)
 
+    def test_share_position_and_reject_duplicate_fields(self):
+        trace = b'{"format":"turn-signal/1","source":"exec","clock":"seconds","until":2,"events":[[0,"turn"]]}'
+        result = cli("html", "-", "--compare", "0", "--frame", "1", data=trace)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'"position":[1,0]', result.stdout)
+        for args in [("html", "--frame", "2"), ("html", "--compare", "-1")]:
+            self.assertEqual(cli(*args, "-", data=trace).returncode, 2)
+        self.assertEqual(cli("html", "--frame", "0").returncode, 2)
+        for cmd in ("html", "replay"):
+            duplicate = b'{"source":"private-test",' + trace[1:]
+            denied = cli(cmd, "-", data=duplicate)
+            self.assertEqual(denied.returncode, 2)
+            self.assertNotIn(b"private-test", denied.stdout + denied.stderr)
+
     def test_standalone_demo_and_trace_html(self):
         page = cli("html")
         self.assertEqual(page.returncode, 0, page.stderr)

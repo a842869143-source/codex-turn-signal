@@ -1,0 +1,8 @@
+{
+  "name": "turn-signal-browser-tests",
+  "private": true,
+  "description": "Browser regression checks only. The app has no npm runtime.",
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

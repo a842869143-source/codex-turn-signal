@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
-const {chromium} = require("playwright");
+const {chromium} = require("playwright-core");
 const root = path.resolve(__dirname, "..");
 const python = process.env.TURN_SIGNAL_PYTHON || "python";
 const artifacts = process.env.TURN_SIGNAL_ARTIFACTS;
@@ -124,6 +124,127 @@ async function sidebar(page) {
   assert.equal(await page.textContent("#facts .elapsed"),"03:06");
   assert.match(await page.textContent("#state"), /03:06/);
 }
+// These interactions run in the downloaded HTML with the network disabled.
+async function inspectRange(page) {
+  await page.click("#caseStudy");
+  await waitFor(page,"#stamp","00:32");
+  await waitFor(page,"#pointA","00:23");
+  assert.equal(await page.locator("#graph .selection").count(),1);
+  assert.equal(await page.locator(".event:visible").count(),3);
+  assert.match(await page.textContent("#rangeDuration"),/^9\s?(s|秒)/);
+  assert.match(await page.textContent("#rangeStats"),/1 turn|1 个新回合/);
+  await checkWidth(page);
+  await page.click("#swapEnds");
+  await waitFor(page,"#stamp","00:23");
+  await waitFor(page,"#pointA","00:32");
+  await page.click("#save");
+  const summary=await page.textContent("#summaryText");
+  assert.ok(["00:23","00:32","01:06","unconfirmed","new_turn"].every(item=>summary.includes(item)));
+  assert.ok(!summary.includes("private-test"));
+  await page.keyboard.press("Escape");
+  await page.click("#rangeOnly");
+  assert.equal(await page.locator(".event:visible").count(),13);
+  await page.click("#rangeOnly");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  assert.ok(await page.isDisabled("#rangeOnly"));
+  assert.equal(await page.locator(".event:visible").count(),13);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.locator(".event:visible").count(),2);
+  await page.keyboard.press("c");
+  assert.ok(await page.isHidden("#rangeBar"));
+  await page.click("#eventFilter");
+  await page.fill("#eventQuery","00:32");
+  assert.equal(await page.locator(".event:visible").count(),1);
+  await page.keyboard.press("Enter");
+  await waitFor(page,"#stamp","00:32");
+  await page.fill("#eventQuery","no such event");
+  await page.waitForSelector("#noEvents:visible");
+  await page.click("#clearEvents");
+  assert.equal(await page.locator(".event:visible").count(),13);
+  await page.click("#eventFilter");
+  await page.keyboard.press("Control+k");
+  await page.fill("#jumpInput","silence");
+  await page.keyboard.press("Enter");
+  await waitFor(page,"#stamp","03:29");
+  await page.click("#quick");
+  await page.fill("#jumpInput","00:23");
+  await page.keyboard.press("Enter");
+  await waitFor(page,"#stamp","00:23");
+  await page.keyboard.press("o");
+  await page.waitForSelector("#caseStudy:visible");
+}
+
+async function shareOffline(page,browser,folder) {
+  await page.click("#caseStudy");
+  await page.click("#eventFilter");
+  await page.fill("#eventQuery","private-test-filter");
+  const md=String(await download(page,"Save Markdown"));
+  assert.ok(md.includes("00:23") && md.includes("00:32") && md.includes("01:06"));
+  assert.ok(!md.includes("private-test"));
+  const report=await download(page,"Save offline HTML");
+  assert.ok(!report.includes("private-test"));
+  assert.ok(!report.includes('"mode":"examples"'));
+  assert.ok(!report.includes('"entries":'));
+  const file=path.join(folder,"compare.html");
+  await fs.writeFile(file,report);
+  const first=await pageFor(browser,pathToFileURL(file).href,1150,800,"en-US");
+  await waitFor(first,"#pointA","00:23");
+  await waitFor(first,"#pointB","00:32");
+  assert.equal(await first.locator(".event:visible").count(),3);
+  assert.equal(await first.inputValue("#eventQuery"),"");
+  assert.ok(await first.isHidden("#returnLive"));
+  await first.click("#swapEnds");
+  const reversed=await download(first,"Save offline HTML");
+  assert.ok(Math.abs(reversed.length-report.length)<16,"Re-export must not embed the parent page");
+  const secondPath=path.join(folder,"reverse.html");
+  await fs.writeFile(secondPath,reversed);
+  const second=await pageFor(browser,pathToFileURL(secondPath).href,375,800,"en-US");
+  await waitFor(second,"#pointB","00:23");
+  await waitFor(second,"#pointA","00:32");
+  await second.close();
+  const trace={format:"turn-signal/1",source:"exec",clock:"steps",until:8,events:[[0,"turn"],[3,"input"]]};
+  await first.setInputFiles("#file",{name:"private-test-file.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify(trace))});
+  await waitFor(first,"#stamp","#8");
+  await first.click("#prev");
+  const replacement=await download(first,"Save offline HTML");
+  for (const token of ['"source":"example"','"kind":"queued"',"private-test-file"])
+    assert.ok(!replacement.includes(token));
+  const thirdPath=path.join(folder,"replacement.html");
+  await fs.writeFile(thirdPath,replacement);
+  const third=await pageFor(browser,pathToFileURL(thirdPath).href,885,800,"en-US");
+  await waitFor(third,"#stamp","#3");
+  assert.ok(await third.isHidden("#rangeBar"));
+  assert.deepEqual(JSON.parse(await download(third,"Save JSON")),trace);
+  await third.close();
+  await first.click("#returnLive");
+  await waitFor(first,"#pointA","00:23");
+  await waitFor(first,"#pointB","00:32");
+  await first.close();
+  await page.click("#overview");
+  console.log("Offline report round trip, privacy, selected event and A/B positions OK");
+}
+
+async function localImport(page) {
+  const events=[[0,"mark"],[0,"queued"],[0,"turn"],[0,"input"],[4,"activity"]];
+  const trace={format:"turn-signal/1",source:"desktop",clock:"seconds",until:5,events};
+  const choose=raw=>page.setInputFiles("#file",{name:"safe.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+  await choose(JSON.stringify(trace));
+  await waitFor(page,"#result","still queued");
+  await page.click("#compare");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  assert.match(await page.textContent("#rangeDuration"),/same second/i);
+  assert.deepEqual(JSON.parse(await download(page,"Save JSON")),trace);
+  await choose(JSON.stringify({...trace,title:"private-test-hidden"}));
+  await page.waitForSelector("#toast:visible");
+  assert.ok(!(await page.content()).includes("private-test-hidden"));
+  await waitFor(page,"#stamp","00:00");
+  await page.click("#returnLive");
+  await page.waitForSelector("#caseStudy:visible");
+}
+
 async function checkLibrary(page) {
   assert.equal(await page.locator(".session-go").count(),7);
   // The walkthrough printed in both READMEs must work without a network.
@@ -199,6 +320,13 @@ async function checkBoardLive(page, fixture) {
   assert.equal(await page.locator(".session-go").first().getAttribute("data-id"),"go-02");
   await page.click('[data-id="star-02"]');
   await page.waitForSelector('[data-id="star-02"][aria-pressed=false]');
+  await page.click("#health");
+  await page.waitForSelector(".source-row");
+  assert.equal(await page.locator(".source-row").count(),4);
+  assert.ok(!(await page.innerText("#modalBody")).includes("private-test"));
+  await page.getByRole("button",{name:"Check again"}).click();
+  await page.waitForSelector(".health-heading");
+  await page.keyboard.press("Escape");
   await page.click("#hold");
   await waitFor(page,"#boardNote","paused");
   await page.click("#hold");
@@ -252,6 +380,9 @@ async function demo(browser, folder) {
     const page = await pageFor(browser,pathToFileURL(offline).href,width,height,locale);
     assert.ok(await page.isHidden("#live"));
     assert.equal(await page.locator(".thread").count(),7);
+    if (width===1400) await shareOffline(page,browser,folder);
+    await inspectRange(page);
+    if (locale==="en-US") await localImport(page);
     await checkLibrary(page);
     await play(page);
     await replayControls(page);
@@ -276,6 +407,13 @@ async function scenarios(browser, url) {
     await page.click("#theme");
     await capture("overview"+suffix+"-dark");
     await page.click("#theme");
+    await page.click("#caseStudy");
+    await page.waitForSelector("#pointB strong");
+    await capture("compare"+suffix);
+    await page.click("#theme");
+    await capture("compare"+suffix+"-dark");
+    await page.click("#theme");
+    await page.click("#overview");
     await page.click("#findSend");
     await page.waitForSelector('[data-id="slot-8"]');
     await capture("finder"+suffix);
@@ -336,6 +474,9 @@ async function live(browser, url, folder, fixture) {
   await page.click("#names");
   await waitFor(page,"#heading","<b>private-test-title</b>");
   assert.equal(await page.locator("#heading b").count(),0);
+  await page.click("#compare");
+  for (const id of ["mark","star","pause","refresh"]) assert.ok(await page.isDisabled("#"+id));
+  await page.click("#compare");
   await page.click("#mark");
   await waitFor(page,"#mark","Clear checkpoint");
   for (const [step,message] of [["queue","A message is queued"],
@@ -354,8 +495,12 @@ async function live(browser, url, folder, fixture) {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#inbox .unread").count(),0);
   const json = await download(page, "Save JSON");
+  await page.click("#compare");
+  const selectedA=await page.textContent("#pointA");
   const html = await download(page, "Save offline HTML");
-  for (const buf of [json,html]) assert.ok(!buf.includes("private-test-"));
+  const summary=await download(page,"Save Markdown");
+  await page.click("#compare");
+  for (const buf of [json,html,summary]) assert.ok(!buf.includes("private-test-"));
   const selected = JSON.parse(json);
   assert.equal(selected.source, "desktop");
   assert.ok(selected.events.some(e=>e[1]==="cleared"));
@@ -364,6 +509,8 @@ async function live(browser, url, folder, fixture) {
   const imported = await pageFor(browser,pathToFileURL(report).href,1120,810,"en-US");
   await waitFor(imported,"#verdict h2","A new turn appeared");
   assert.deepEqual(JSON.parse(await download(imported,"Save JSON")), selected);
+  assert.equal(await imported.textContent("#pointA"),selectedA);
+  assert.ok(await imported.isVisible("#rangeBar"));
   await imported.close();
   await page.click("#recent");
   await waitFor(page,"#verdict h2","2 inputs · 2 turns");
@@ -410,6 +557,7 @@ async function run() {
     browser = await chromium.launch({channel:process.env.TURN_SIGNAL_CHANNEL,headless:true});
     await demo(browser,folder);
     await scenarios(browser,url);
+    await require("./browser-recovery.cjs")({pageFor,waitFor,checkWidth,browser,url});
     await live(browser,url,folder,fixture);
     assert.deepEqual(errors,[]);
   } finally {

@@ -134,6 +134,7 @@ function openSession(key, at=null) {
 function toggleBoard() {
   if (finder && !onBoard) {
     stop();
+    resetInspection();
     view = finder.parent;
     cursor = last();
     onBoard = true;
@@ -143,6 +144,7 @@ function toggleBoard() {
   } else if (!onBoard && (isDemo() || isLive())) {
     stop();
     closeRail();
+    resetInspection();
     onBoard = true;
     cursor = last();
     render();
@@ -167,6 +169,7 @@ function exitFind() {
 }
 function reviewResult(key, at) {
   stop();
+  resetInspection();
   const detail = finder.window.entries[key];
   const r = {key:"recent",captured:finder.window.captured,final:detail.frames.at(-1)};
   finder.scroll = $("main").scrollTop;
@@ -325,6 +328,7 @@ function inspectStrip(bar, events, end) {
 function boardSubtitle(r) {
   const f=r.final;
   if (f.state==="incomplete") return text("partial");
+  if (f.queued && ["new_input","new_turn"].includes(f.receipt)) return text("r_"+f.receipt);
   if (f.queued && ["interrupted","end","error","quota"].includes(f.phase)) return text("afterTurn");
   if (f.state==="quiet") return text("quietFor")+" "+duration(f.silence);
   if (f.receipt!=="none" && !["pending","unconfirmed"].includes(f.receipt)) return text("r_"+f.receipt);
@@ -447,6 +451,8 @@ function boardRows() {
 function overviewChrome() {
   const board=onBoard && !!view?.detail;
   const supported=isDemo() || isLive();
+  if (board) closeRail();
+  $("pause").disabled=$("refresh").disabled=false;
   document.body.classList.toggle("is-board",board);
   $("board").hidden=$("boardBrand").hidden=$("boardModes").hidden=!board;
   $("path").hidden=board;
@@ -480,7 +486,9 @@ function overviewChrome() {
   if (live && !finder && $("connection").hidden && !paused) note.append(" · "+text("liveNote"));
   $("boardSearch").placeholder=text(live?"filter":"searchDemo");
   $("boardSearch").setAttribute("aria-label",$("boardSearch").placeholder);
-  $("liveTools").hidden=!live || (!!finder && !showNames);
+  $("liveTools").hidden=!live;
+  $("caseStudy").hidden=!!finder || !isDemo();
+  $("findSend").classList.toggle("primary",live);
   $("hold").hidden=$("rescan").hidden=!!finder;
   label($("titles"),null,showNames?"hide":"eye");
   hint($("titles"),showNames?"hide":"names");

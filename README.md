@@ -9,40 +9,19 @@
 
 <h3 align="center">Did Codex start the task?</h3>
 
-<p align="center">Check recent activity across sessions before you retry.</p>
+<p align="center">Check activity before you retry.</p>
 
 <p align="center">
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small.svg"><img alt="Download the offline demo" src="docs/showcase/demo.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.4.0/Turn-Signal-Demo.html"><picture><source media="(max-width: 378px)" srcset="docs/showcase/demo-small.svg"><img alt="Download the offline demo" src="docs/showcase/demo.svg"></picture></a>
   &nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-dark.svg"><img alt="Download for Windows x64" src="docs/showcase/windows.svg"></picture></a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.4.0/Turn-Signal-0.4.0-windows-x64.zip"><picture><source media="(max-width: 378px) and (prefers-color-scheme: dark)" srcset="docs/showcase/windows-small-dark.svg"><source media="(max-width: 378px)" srcset="docs/showcase/windows-small.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/showcase/windows-dark.svg"><img alt="Download for Windows x64" src="docs/showcase/windows.svg"></picture></a>
 </p>
 
 <p align="center">
   <a href="README.zh-CN.md"><strong>简体中文</strong></a> &nbsp;·&nbsp;
   <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp;
-  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.3.0">v0.3.0</a>
+  <a href="https://github.com/a842869143-source/codex-turn-signal/releases/tag/v0.4.0">v0.4.0</a>
 </p>
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/overview-narrow-dark.webp">
-    <source media="(max-width: 900px)" srcset="docs/showcase/overview-narrow.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/overview-dark.webp">
-    <img alt="Seven simulated sessions with their status and timelines for queue, connection and turn events." src="docs/showcase/overview.webp" width="100%">
-  </picture>
-  <br>
-  <sub>7 synthetic cases &nbsp;·&nbsp; No Codex data needed &nbsp;·&nbsp; <a href="docs/guide.md#find-a-send">Walkthrough</a></sub>
-</p>
-
-## Which session got my message?
-
-Open the [offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-Demo.html), press <kbd>F</kbd> and select the second-to-last interval, `04:00–04:29`. Two sessions recorded an input. Only one started a new turn.
-
-Choose **Retry after a disconnect** to land on the input at `04:27`. Press <kbd>Esc</kbd> twice to return to the overview, then open the same example for the full sequence.
-
-## The next 9 seconds
-
-On the original timeline, nine seconds pass between the queue clearing and the next turn starting.
 
 <p align="center">
   <picture>
@@ -59,20 +38,39 @@ On the original timeline, nine seconds pass between the queue clearing and the n
   <sub>Simulated replay &nbsp;·&nbsp; <a href="docs/images/retry.png">Full view</a> &nbsp;·&nbsp; <a href="turnsignal/examples/retry.json">JSON</a></sub>
 </p>
 
+## What changed in those 9 seconds?
+
+Open the [offline demo](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.4.0/Turn-Signal-Demo.html) and choose **Compare 9 seconds**. A marks the moment the queue cleared. Press <kbd>←</kbd> to move B back to the reconnect, then <kbd>→</kbd> to see why the advice changes.
+
 `00:23` **The queue clears.** No new input or turn is visible yet. Delivery is uncertain.<br>
 `00:26` **The connection returns.** There's still no evidence that the task started.<br>
 `00:32` **A new turn starts.** Check which message triggered it in Codex before sending again.
 
+## Which session got my message?
+
+Remember roughly when you sent it? Press <kbd>F</kbd> to compare the last five minutes across sessions. Select `04:00–04:29` in the demo. Two sessions recorded an input. Only **Retry after a disconnect** started a new turn.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 900px) and (prefers-color-scheme: dark)" srcset="docs/showcase/overview-narrow-dark.webp">
+    <source media="(max-width: 900px)" srcset="docs/showcase/overview-narrow.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/overview-dark.webp">
+    <img alt="Seven simulated sessions with their status and timelines for queue, connection and turn events." src="docs/showcase/overview.webp" width="100%">
+  </picture>
+  <br>
+  <sub>7 synthetic cases &nbsp;·&nbsp; No Codex data needed &nbsp;·&nbsp; <a href="docs/guide.md#find-a-send">Walkthrough</a></sub>
+</p>
+
 ## Check your own sessions
 
-Extract the [Windows x64 ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/Turn-Signal-0.3.0-windows-x64.zip) and open `Start.cmd`. Titles stay hidden until you click the eye icon.
+Extract the [Windows x64 ZIP](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.4.0/Turn-Signal-0.4.0-windows-x64.zip) and open `Start.cmd`. Titles stay hidden until you click the eye icon.
 
-- **Watching several tasks?** Press <kbd>O</kbd> for the overview. Star a session to keep it at the top. Press <kbd>U</kbd> to open the session with the latest unread change.
-- **Already sent it?** Press <kbd>F</kbd> to compare sessions in a fixed five-minute snapshot. Pick an interval, then open a row.
-- **About to send?** Select **Mark before sending**. Wait for confirmation, send in Codex and leave the viewer at **Latest**.
-- **Long replay?** Press <kbd>M</kbd> to skip routine activity. Exports keep the entire selected trace.
+- **Watching several tasks?** Press <kbd>O</kbd> for the overview, star the important ones and press <kbd>U</kbd> for the latest unread change.
+- **About to send?** Select **Mark before sending**, wait for confirmation, send in Codex and leave the viewer at **Latest**.
+- **Looking for a specific moment?** Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to find a time, session or command. Press <kbd>C</kbd> to pin A and select a second event.
+- **Missing activity?** Use **Check data sources** to inspect the list, history, queue and goals independently. Check in Codex when records are missing.
 
-The portable build includes Python. Its launch scripts are unsigned. [Verify the download](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.3.0/SHA256SUMS.txt) · [Reader limits](docs/trace-format.md#desktop-reader)
+The portable build includes Python. Its launch scripts are unsigned. [Verify the download](https://github.com/a842869143-source/codex-turn-signal/releases/download/v0.4.0/SHA256SUMS.txt) · [Reader limits](docs/trace-format.md#desktop-reader)
 
 <details>
 <summary><strong>Run from source with Python 3.10+ and SQLite</strong></summary>
@@ -86,7 +84,7 @@ python -m turnsignal demo
 Stop the demo with **Ctrl+C** before starting the local viewer.
 
 ```sh
-python -m turnsignal check
+python -m turnsignal check --details
 python -m turnsignal live
 ```
 
@@ -94,7 +92,7 @@ python -m turnsignal live
 
 </details>
 
-## Inside a replay
+## Share the moment that changed the diagnosis
 
 <p align="center">
   <picture>
@@ -105,7 +103,9 @@ python -m turnsignal live
   </picture>
 </p>
 
-**Export trace** saves event types, order, source category and relative timing as [JSON](docs/trace-format.md) or a standalone HTML replay. It leaves out prompts, session titles, paths and raw commands. Review the file before sharing it. Timing patterns can still be recognizable.
+Use **Export trace** to save a Markdown summary of the selected and final states, or send a trusted reviewer an HTML replay that opens at A and B. To inspect someone else’s [JSON](docs/trace-format.md), drop it into your own copy of the demo, even offline.
+
+JSON and HTML include the full trace. Exports omit prompts, session titles, paths and raw commands. Timing can still reveal patterns. Review the file before sharing.
 
 Turn Signal reads local records without an API key. It never sends, approves or retries work. A new turn alone cannot identify a specific message.
 

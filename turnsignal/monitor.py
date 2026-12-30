@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .checkpoint import Checkpoint
 from .desktop import READ_ERRORS, recent, recent_many, scan
+from .health import health
 from .trace import replay, trace
 
 EXAMPLES = ("retry", "silence", "blocked", "approval", "vanished", "limit", "same-turn")
@@ -75,15 +76,31 @@ class Monitor:
             if op == "find":
                 result["window"] = example_window()
             return result
-        allowed = ("load", "mark", "clear", "recent", "find", "follow", "unfollow")
+        allowed = ("load", "mark", "clear", "recent", "find", "follow", "unfollow",
+                   "health", "titles")
         if self.demo or mode != "live" or op not in allowed:
             raise ValueError
         with self.lock:
+            if op == "health":
+                return health(self.home)
+            if op == "titles":
+                if request.get("mode") != "live" or request.get("names") is not True:
+                    raise ValueError
+                # A label lookup must not advance a frozen view or its checkpoints.
+                try:
+                    rows = self._rows(names=True)
+                except READ_ERRORS:
+                    raise ValueError from None
+                return {"titles": {self.keys[r.thread]: r.title for r in rows
+                                   if r.thread in self.keys and r.title}}
             return self._live(op, selected, request.get("names") is True)
+
+    def _rows(self, names):
+        return self.reader(self.home, pinned=self.followed.union(self.watches), names=names)
 
     def _live(self, op, selected, names):
         try:
-            rows = self.reader(self.home, pinned=self.followed.union(self.watches), names=names)
+            rows = self._rows(names)
         except READ_ERRORS:
             for watch in self.watches.values():
                 watch.invalidate()

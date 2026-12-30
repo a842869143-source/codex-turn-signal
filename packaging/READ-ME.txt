@@ -3,11 +3,15 @@ https://github.com/a842869143-source/codex-turn-signal
 
 请先解压整个文件夹。无需安装 Python 或提供 API 密钥。
 
-  Demo.html    离线演示，双击即可查看七个模拟故障
+  Demo.html    离线演示，可直接打开七个模拟案例和有效的回放 JSON
   Start.cmd    本机会话，默认隐藏标题，仅在本机通过浏览器查看
-  Demo.cmd     启动演示服务，支持打开已保存的 JSON 回放
+  Demo.cmd     通过本机服务打开相同的模拟案例，不读取 Codex 数据
   Check.cmd    查看兼容性统计，不列出会话标题和编号
 
+第一次使用可打开 Demo.html，点「对照关键 9 秒」查看 00:23 到 00:32 的变化。
+按 Ctrl+K 可以搜会话、操作和时间。按 C 固定 A 点，点另一条事件作为 B 点。
+再次按 C 结束对照。对照时暂停本机刷新，回到最新位置后才能继续自动刷新。
+点「检查数据源」查看本机读取情况。命令行也可运行 Check.cmd --details。
 按 O 打开总览。星标可将会话保留在列表顶部，铃铛显示本页观察到的变化。
 按 U 跳到最近有未读变化的会话。切换标签页和暂停观察都可能漏掉变化。
 忘记发在哪个会话时，按 F 截取最近 5 分钟的记录，再选 30 秒区间核对。
@@ -15,7 +19,9 @@ https://github.com/a842869143-source/codex-turn-signal
 准备发送时，先在这里点击「发送前标记」，然后回到 Codex 里发送。
 点击时间线或事件记录查看当时的判断，用 +、- 放大或缩小，按 0 还原。
 带数字的标记可反复点击。点击「最新」返回末条记录。右上角可切换深浅外观。
-按 M 只看关键事件，导出仍保留所选会话的完整回放。
+按 M 跳过常规活动，事件列表还可以按类型或时间筛选。
+Markdown 摘要保留当前判断和最终状态。HTML 会记住所选位置和对照点。
+JSON 和 HTML 包含全部回放记录，即使列表只显示其中一部分。
 请保持启动窗口打开。按 Ctrl+C 停止服务，清空临时标记和星标。
 此工具不会代发、取消、批准或自动重试。请在 Codex 内核对原消息。
 连接与审批信息需要来源中有明确事件，桌面数据库无法完整提供。
@@ -23,11 +29,16 @@ https://github.com/a842869143-source/codex-turn-signal
 
 Extract the entire folder. No Python installation or API key is required.
 
-  Demo.html    Open seven synthetic incidents offline
+  Demo.html    Open seven examples or a valid Turn Signal JSON offline
   Start.cmd    Inspect recent sessions in your browser, titles hidden initially
   Demo.cmd     Start the local examples and JSON viewer without reading Codex
   Check.cmd    Show aggregate reader health without names or thread IDs
 
+Start with Compare 9 seconds in Demo.html. Inspect 00:23 and 00:32.
+Ctrl+K finds a session, a command or an event time. Press C to pin A.
+Choose a second event for B. Press C again to finish. Live refresh pauses
+while comparing. Return to Latest after comparison to allow automatic refresh.
+Use Check data sources in Live or run Check.cmd --details for a per-store check.
 Press O for the overview. Star sessions to keep them at the top of the list.
 The bell lists changes observed in this tab. Press U for the newest unread one.
 Pausing or switching tabs can hide brief changes.
@@ -37,7 +48,9 @@ Use Last 5 min for a single session. Missing records cannot prove a failed send.
 About to send? Click Mark before sending, then send your message in Codex.
 Select an event, use + or - to zoom and press 0 to reset the timeline.
 Click a numbered marker to cycle through nearby events. Select Latest to return.
-Press M to focus on key events. Exports keep the whole selected trace.
+Press M to focus on key events. Filter the list by time, type or event name.
+Markdown includes the current and final verdicts. HTML restores the selection.
+JSON and HTML contain the entire selected trace even when the list is filtered.
 Keep the window open. Ctrl+C stops the server and clears checkpoints and stars.
 Turn Signal never sends, cancels, approves or retries. Verify the message in Codex.
 Desktop databases cannot show every approval or connection event.

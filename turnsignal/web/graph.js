@@ -44,7 +44,7 @@ function tickStep(range, slots, seconds) {
   return Math.max(1,[1,2,2.5,5,10].map(n=>Math.round(n*scale)).find(n=>n>=ideal) || Math.ceil(ideal));
 }
 
-function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip) {
+function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip, anchor=null) {
   const width = Math.floor(host.getBoundingClientRect().width);
   if (!width) return;
   const compact = width < 520;
@@ -102,14 +102,27 @@ function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip) {
     if (t>=start && t<=end) points.push({x,i,t,kind,lane});
   }
 
-  const stamp=format(active);
+  const aX = anchor===null ? null : at(frames[anchor].t);
+  const stamp=(anchor===null?"":"B ")+format(active);
   const stampWidth=stamp.length*7.35+15;
   const center=Math.max(stampWidth/2+1,Math.min(playX,width-stampWidth/2-1));
+  const labelA = aX!==null && aX>=left && aX<=right && Math.abs(aX-center)>stampWidth/2+18;
+  if (aX!==null) {
+    const edge = Math.min(right,Math.max(left,aX));
+    add("rect",{x:Math.min(edge,playX),y:axis-5,width:Math.abs(playX-edge),
+      height:base-axis+5,rx:4,class:"selection"});
+    if (edge===aX && aX!==playX) line(aX,axis-5,aX,base,"anchor-line");
+    if (labelA) {
+      add("rect",{x:aX-10,y:3,width:20,height:21,rx:6,class:"anchor-tag"});
+      add("text",{x:aX,y:18,class:"anchor-text","text-anchor":"middle"},"A");
+    }
+  }
   const spacing=Math.max(compact?60:89,format(extent).length*7.2+20);
   const step=tickStep(range,Math.max(1,Math.floor((right-left)/spacing)),trace.clock==="seconds");
   for (let t=Math.ceil(start/step)*step;t<=Math.min(end,trace.until);t+=step) {
     const x=at(t);
     line(x,axis-5,x,base,"gridline");
+    if (labelA && Math.abs(x-aX)<format(t).length*3.6+18) continue;
     if (Math.abs(x-center)<stampWidth/2+format(t).length*3.6+7 || x+format(t).length*3.6>width) continue;
     add("text",{x,y:19,class:"tick","text-anchor":"middle"},format(t));
   }
@@ -206,7 +219,7 @@ function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip) {
     const size=widths[j];
     const fits=a=>{
       const b=a+size;
-      return a>=left && b<=right+4 && !(playX>a-4 && playX<b+4) &&
+      return a>=left && b<=right+4 && !(aX!==null && aX>a-4 && aX<b+4) && !(playX>a-4 && playX<b+4) &&
         !occupied[lane].some(([lo,hi])=>b+2>lo && a<hi);
     };
     const start=[x+12,x-12-size].find(fits);

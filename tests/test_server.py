@@ -45,12 +45,32 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"private", body)
 
     def test_local_assets_are_present_and_self_contained(self):
-        for path in ("/", "/signal.svg", "/app.js", "/overview.js", "/graph.js", "/i18n.js", "/style.css"):
+        for path in ("/", "/signal.svg", "/app.js", "/overview.js", "/graph.js", "/i18n.js",
+                     "/review.js", "/commands.js", "/local.js", "/tools.css", "/style.css"):
             status, headers, body = self.request("GET", path, None)
             self.assertEqual(status, 200, path)
             self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
             self.assertNotIn(b"https://", body)
             self.assertGreater(len(body), 200)
+
+    def test_html_share_position_accepts_only_valid_offsets(self):
+        from turnsignal.monitor import example
+        trace = example("retry")
+        share = dict(trace=trace, position=[6, 4])
+        status, _, page = self.request(path="/viewer", data=json.dumps(share).encode())
+        self.assertEqual(status, 200)
+        self.assertIn(b'"position":[6,4]', page)
+        self.assertNotIn(b'"captured":', page)
+        for pos in (None, [], [True], [1.0], ["1"], [0, -1], [13], [0, 1, 2]):
+            status, _, _ = self.request(path="/viewer", data=json.dumps(dict(share, position=pos)).encode())
+            self.assertEqual(status, 400, pos)
+        private = json.dumps(dict(share, title="private-test")).encode()
+        repeated = b'{"title":"private-test","title":"x"}'
+        duplicate = b'{"position":"private-test",' + json.dumps(share).encode()[1:]
+        for bad in (private, repeated, duplicate):
+            status, _, page = self.request(path="/viewer", data=bad)
+            self.assertEqual(status, 400)
+            self.assertNotIn(b"private-test", page)
 
     def test_html_download_contains_only_allowed_trace_data(self):
         from turnsignal.monitor import example

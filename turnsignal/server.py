@@ -4,16 +4,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 
-from .offline import document
+from .offline import SCRIPTS, STYLES, document
+from .trace import parse_json
 
 STATIC = Path(__file__).parent / "web"
 ASSETS = {
     "/": ("index.html", "text/html"),
-    "/overview.js": ("overview.js", "text/javascript"),
-    "/graph.js": ("graph.js", "text/javascript"),
-    "/app.js": ("app.js", "text/javascript"),
-    "/i18n.js": ("i18n.js", "text/javascript"),
-    "/style.css": ("style.css", "text/css"),
+    **{"/" + name: (name, "text/javascript") for name in SCRIPTS},
+    **{"/" + name: (name, "text/css") for name in STYLES},
     "/signal.svg": ("signal.svg", "image/svg+xml"),
 }
 LIMIT = 65536
@@ -68,9 +66,15 @@ class _Handler(BaseHTTPRequestHandler):
                 return self.reply(404)
             if self.headers.get_content_type() != "application/json":
                 return self.reply(415)
-            request = json.loads(raw.decode("utf-8"))
+            request = parse_json(raw.decode("utf-8"))
             if self.path == "/viewer":
-                return self.reply(200, document(request).encode("utf-8"), "application/octet-stream")
+                if isinstance(request, dict) and set(request) == {"trace", "position"}:
+                    if not isinstance(request["position"], list):
+                        raise ValueError
+                    html = document(request["trace"], position=request["position"])
+                else:
+                    html = document(request)
+                return self.reply(200, html.encode("utf-8"), "application/octet-stream")
             response = self.server.monitor.handle(request)
             self.reply(200, json.dumps(response, separators=(",", ":")).encode())
         except (ValueError, TypeError, RecursionError, OverflowError):

@@ -12,11 +12,12 @@ import webbrowser
 
 from . import __version__
 from .desktop import scan
+from .health import health
 from .monitor import Monitor
 from .server import LIMIT, local_server
 from .offline import document
 from .stream import convert
-from .trace import replay
+from .trace import parse_json, replay
 
 
 def parser():
@@ -26,6 +27,8 @@ def parser():
     live = commands.add_parser("live", help="Monitor recent local Codex threads (default)")
     demo = commands.add_parser("demo", help="Open synthetic incidents, no local data")
     check = commands.add_parser("check", help="Print aggregate reader health, no names or IDs")
+    check.add_argument("--details", action="store_true",
+                       help="Check each source even if no sessions are visible")
     for cmd in (live, demo):
         cmd.add_argument("--port", default=0, type=int, help="Loopback port (default: automatic)")
         cmd.add_argument("--no-browser", action="store_true", help="Print the local URL only")
@@ -39,11 +42,15 @@ def parser():
             cmd.add_argument("--frame", type=int, help="Zero-based frame number (default: final)")
     html = commands.add_parser("html", help="Write a standalone HTML demo or trace viewer to stdout")
     html.add_argument("path", nargs="?", help="Trace JSON, - for stdin, or omit for examples")
+    html.add_argument("--frame", type=int, help="Open at this zero-based frame (default: final)")
+    html.add_argument("--compare", type=int, help="Pin frame A for comparison with --frame")
     return p
 
 
 def _file_command(args):
     if args.command == "html" and args.path is None:
+        if args.frame is not None or args.compare is not None:
+            raise ValueError
         return document()
     inp = nullcontext(sys.stdin.buffer) if args.path == "-" else open(args.path, "rb")
     with inp as stream:
@@ -52,9 +59,14 @@ def _file_command(args):
         raw = stream.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError
-        data = json.loads(raw)
+        data = parse_json(raw)
         if args.command == "html":
-            return document(data)
+            position = None
+            if args.frame is not None or args.compare is not None:
+                position = [args.frame if args.frame is not None else len(replay(data)) - 1]
+                if args.compare is not None:
+                    position.append(args.compare)
+            return document(data, position=position)
         frames = replay(data)
         if args.frame is None:
             return frames[-1]
@@ -74,6 +86,10 @@ def main(argv=None):
             return 0
         home = getattr(args, "home", None) or Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
         if args.command == "check":
+            if args.details:
+                report = health(home)
+                print(json.dumps(report))
+                return {"ready": 0, "partial": 1, "unavailable": 2}[report["status"]]
             rows = scan(home)
             states = Counter(replay(row.report())[-1]["state"] for row in rows)
             missing = Counter(name for row in rows for name in row.missing)
@@ -92,7 +108,7 @@ def main(argv=None):
     except (ValueError, TypeError, OverflowError, RecursionError, sqlite3.Error, OSError):
         errors = {"check": "Local Codex data unavailable. Verify CODEX_HOME or try demo.",
                   "convert": "No usable Codex JSONL. Check the input format and line sizes.",
-                  "html": "Invalid trace. Use a Turn Signal v1 JSON file or omit for the demo.",
+                  "html": "Invalid trace or position. Use a v1 JSON file with valid frame numbers.",
                   "replay": "Invalid trace or frame. Use a Turn Signal v1 JSON file."}
         print(errors.get(args.command, "Unable to start. Check the local port."), file=sys.stderr)
         return 2

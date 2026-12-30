@@ -8,6 +8,7 @@ import time
 from .trace import MAX_SECONDS, trace
 
 READ_ERRORS = (sqlite3.Error, OSError, TypeError, ValueError, OverflowError)
+DEFAULT_LIMIT = 24
 
 
 @dataclass
@@ -50,7 +51,7 @@ def _read_turn(db, row):
     if not current:
         return
     row.turn, row.ordinal, status, start, end = current
-    if not row.turn or not isinstance(start, int):
+    if not row.turn or type(row.ordinal) is not int or type(start) is not int:
         raise ValueError("Malformed turn")
     row.events.append((start, "turn"))
     items = db.execute("""
@@ -68,7 +69,11 @@ def _read_turn(db, row):
         """, (row.thread, row.turn)).fetchone()
         if latest:
             row.input_seq = latest[0]
+            if type(row.input_seq) is not int:
+                raise ValueError("Malformed input order")
     for ordinal, typ, created, completed in reversed(items[:48]):
+        if type(ordinal) is not int or type(created) is not int:
+            raise ValueError("Malformed item")
         row.last_item = ordinal
         kind = {"userMessage": "input", "agentMessage": "assistant",
                 "commandExecution": "tool", "mcpToolCall": "tool",
@@ -97,6 +102,31 @@ def _read_turn(db, row):
     row.events.append((max(row.events[-1][0], end or row.events[-1][0]), final))
 
 
+def _checked_turn(db, row):
+    if db is None:
+        raise ValueError
+    _read_turn(db, row)
+    if any(type(t) is not int or not row.now - MAX_SECONDS <= t <= row.now
+           for t, _ in row.events):
+        raise ValueError
+
+
+def _queued_followups(db):
+    values = db.execute("""
+        SELECT json_type(s.value), q.key, q.type, json_array_length(q.value),
+               EXISTS (SELECT 1 FROM json_each(q.value) item
+                       WHERE json_extract(item.value, '$.submission.status')='sending'
+                         AND length(json_extract(item.value, '$.pausedReason')) > 0)
+        FROM settings s LEFT JOIN json_each(s.value) q
+        WHERE s.scope='global' AND s.key='queued-follow-ups'
+    """)
+    for root, tid, typ, count, conflict in values:
+        if root != "object" or (tid is not None and typ != "array"):
+            raise ValueError("Unexpected queue schema")
+        if tid is not None:
+            yield tid, count, conflict
+
+
 def _queues(stack, home):
     # A follow-up can be mirrored in both stores. Count the larger projection.
     sizes, conflicts = {}, set()
@@ -107,21 +137,10 @@ def _queues(stack, home):
         sizes.update(db.execute("SELECT thread_id,count(*) FROM queued_items GROUP BY thread_id"))
     if alternate.is_file():
         db = _connect(stack, alternate)
-        values = db.execute("""
-            SELECT json_type(s.value), q.key, q.type, json_array_length(q.value),
-                   EXISTS (SELECT 1 FROM json_each(q.value) item
-                           WHERE json_extract(item.value, '$.submission.status')='sending'
-                             AND length(json_extract(item.value, '$.pausedReason')) > 0)
-            FROM settings s LEFT JOIN json_each(s.value) q
-            WHERE s.scope='global' AND s.key='queued-follow-ups'
-        """)
-        for root, tid, typ, count, conflict in values:
-            if root != "object" or (tid is not None and typ != "array"):
-                raise ValueError("Unexpected queue schema")
-            if tid is not None:
-                if conflict:
-                    conflicts.add(tid)
-                sizes[tid] = max(sizes.get(tid, 0), count)
+        for tid, count, conflict in _queued_followups(db):
+            if conflict:
+                conflicts.add(tid)
+            sizes[tid] = max(sizes.get(tid, 0), count)
     elif not main.is_file() or (home / ".codex-global-state.json").is_file():
         return None, set()
     return sizes, conflicts
@@ -147,7 +166,7 @@ def _catalog(state, now, names, limit, pinned):
             if isinstance(tid, str) and tid]
 
 
-def scan(home, *, now=None, limit=24, names=False, pinned=()):
+def scan(home, *, now=None, limit=DEFAULT_LIMIT, names=False, pinned=()):
     """Read independent local projections. Absence and an empty queue differ."""
     now = int(time.time()) if now is None else now
     with ExitStack() as stack:
@@ -170,11 +189,7 @@ def scan(home, *, now=None, limit=24, names=False, pinned=()):
 
         for row in rows:
             try:
-                if history is None:
-                    raise ValueError
-                _read_turn(history, row)
-                if row.events and (row.events[0][0] < now - MAX_SECONDS or row.events[-1][0] > now):
-                    raise ValueError
+                _checked_turn(history, row)
             except READ_ERRORS:
                 row.events.clear()
                 row.missing.append("history")

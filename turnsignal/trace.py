@@ -1,6 +1,7 @@
 """Deterministic playback of facts, with no filesystem or wall-clock access."""
 
 from dataclasses import dataclass
+import json
 
 QUIET_SECONDS = 120
 WORK = {"turn", "input", "activity", "assistant", "tool", "tool_end", "edit"}
@@ -15,6 +16,16 @@ KINDS = WORK | TERMINAL | ATTENTION | {
 MAX_EVENTS = 512
 MAX_SECONDS = 366 * 24 * 3600
 FORMAT = "turn-signal/1"
+
+
+def parse_json(raw):
+    """Reject duplicate fields rather than retaining an arbitrary value."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Repeated JSON field")
+        return result
+    return json.loads(raw, object_pairs_hook=unique)
 
 
 def validate(data):
