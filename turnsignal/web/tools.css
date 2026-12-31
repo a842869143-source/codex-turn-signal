@@ -16,8 +16,6 @@
 #maskTitles { color:var(--accent-ink); }
 #empty .actions { justify-content:center; }
 #empty .actions button { margin:0; }
-#caseStudy { min-height:39px; padding:8px 15px; font-size:13.5px; }
-.board-tools:has(#caseStudy:not([hidden])) { gap:10px; }
 #compare,#eventFilter { margin-left:auto; }
 #compare { gap:6px; }
 #moments,.zoom-tools { margin-left:0; }
@@ -82,11 +80,11 @@
 #detail:has(#rangeBar:not([hidden])) .timeline-head { padding-top:11px; }
 #detail:has(#rangeBar:not([hidden])) .transport { padding-block:8px; }
 .event.anchor-event:not([aria-current=true]) {
-  box-shadow:inset 3px 0 var(--anchor);
+  border-color:color-mix(in srgb,var(--anchor) 27%,var(--canvas));
   background:color-mix(in srgb,var(--anchor) 6%,var(--canvas));
 }
 .event.anchor-event:not([aria-current=true]) time { color:var(--anchor); font-weight:560; }
-button.event[aria-current=true] { box-shadow:inset 3px 0 var(--accent); }
+button.event[aria-current=true] { border-color:color-mix(in srgb,var(--accent) 34%,var(--canvas)); }
 #filterBar { display:flex; align-items:center; gap:7px; margin-top:10px; }
 #eventQuery,#eventLane {
   border:1px solid var(--line);
@@ -178,7 +176,6 @@ dialog:has(#summaryText) details { margin-top:8px; }
   #maskTitles { position:absolute; right:0; top:50%; transform:translateY(-50%); }
   .commands #quick { width:31px; }
   #detail:has(#rangeBar:not([hidden])) .transport { padding-block:2px 8px; }
-  #caseStudy { font-size:13px; padding:6px 12px; min-height:35px; }
   .timeline-head { gap:5px; }
   .timeline-head h2 { font-size:15px; white-space:normal; }
 }
@@ -194,10 +191,8 @@ dialog:has(#summaryText) details { margin-top:8px; }
   .log-icon .ico { height:15px; }
 }
 @media (max-width:386px) {
-  #findSend,#caseStudy { padding-inline:8px; gap:5px; font-size:12.5px; }
-  #caseStudy .ico { display:none; }
+  #findSend { padding-inline:8px; gap:5px; font-size:12.5px; }
   #findSend .ico { width:15px; }
-  .board-tools:has(#caseStudy:not([hidden])) { gap:6px; }
   .range-tools { gap:5px 8px; }
   .range-buttons button { padding-inline:6px; }
   .range-tools #rangeStats { font-size:12px; }

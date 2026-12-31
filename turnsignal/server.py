@@ -83,6 +83,9 @@ class _Handler(BaseHTTPRequestHandler):
 
 class _Server(ThreadingHTTPServer):
     allow_reuse_address = False
+    # A cold page requests the whole asset set in parallel. The default
+    # five pending sockets can reject part of that first load on Windows.
+    request_queue_size = 32
 
     def handle_error(self, request, client_address):
         # Closing the browser mid-response should not produce a crash dump.

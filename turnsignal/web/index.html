@@ -8,12 +8,15 @@
   <link rel="icon" href="/signal.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/tools.css">
+  <link rel="stylesheet" href="/desk.css">
   <script defer src="/i18n.js"></script>
   <script defer src="/local.js"></script>
   <script defer src="/graph.js"></script>
   <script defer src="/overview.js"></script>
   <script defer src="/review.js"></script>
   <script defer src="/commands.js"></script>
+  <script defer src="/desk.js"></script>
+  <script defer src="/library.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -72,8 +75,8 @@
         <button id="quick" class="flat" data-hint="quick" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog">
           <i data-icon="search"></i><span data-text="jumpTo"></span><kbd>Ctrl K</kbd>
         </button>
-        <button id="open" data-hint="open" data-icon="folder" data-text="open" class="flat"></button>
-        <input type="file" hidden id="file" accept=".json,application/json">
+        <button id="open" data-hint="openTip" data-icon="folder" data-text="open" class="flat"></button>
+        <input type="file" hidden id="file" multiple accept=".json,application/json">
         <button id="save" data-hint="export" data-icon="export" data-text="export" hidden></button>
         <span class="rule"></span>
         <button id="health" class="icon-only" data-icon="signal" data-hint="health" aria-haspopup="dialog" hidden></button>
@@ -88,59 +91,116 @@
     </div>
     <main id="main">
       <div class="wrap">
+        <section id="reviewDesk" aria-labelledby="deskTitle" hidden>
+          <header class="desk-head">
+            <div>
+              <div class="desk-title">
+                <h1 id="deskTitle" tabindex="-1" data-text="deskTitle"></h1>
+                <span id="deskCount" role="status"></span>
+              </div>
+              <p id="deskNote"></p>
+            </div>
+            <div class="desk-actions">
+              <button id="deskNames" class="icon-only" hidden></button>
+              <button id="deskSummary" data-hint="handoff" data-icon="file" data-text="handoff"></button>
+              <button id="deskClose" data-hint="overview" class="flat" data-icon="back" data-text="overview" aria-keyshortcuts="Escape"></button>
+            </div>
+          </header>
+          <div class="desk-work">
+            <nav id="checkTabs" data-hint="deskTitle"></nav>
+            <div id="checkStepper">
+              <button id="checkPrev" class="icon-only" data-icon="right" data-hint="checkPrev" aria-keyshortcuts="k"></button>
+              <span id="checkPos"></span>
+              <button id="checkNext" class="icon-only" data-icon="right" data-hint="checkNext" aria-keyshortcuts="j"></button>
+            </div>
+            <div id="checkList"></div>
+            <section id="checkPreview" aria-labelledby="checkName">
+              <header class="check-info">
+                <i id="checkGlyph"></i>
+                <div>
+                  <h2 id="checkName" tabindex="-1"></h2>
+                  <p><span id="checkVerdict"></span><span id="checkFresh" hidden></span></p>
+                </div>
+              </header>
+              <p id="checkAdvice"></p>
+              <div class="check-axis">
+                <header><h3 data-text="timeline" id="checkAxisTitle"></h3><time id="checkDuration"></time></header>
+                <div class="chart">
+                  <div id="checkGraph" class="signal-graph"></div>
+                  <div id="checkTip" class="signal-tip" hidden></div>
+                </div>
+              </div>
+              <div id="checkRecords"></div>
+              <p id="checkLimit" class="fine" data-text="briefLimited" hidden></p>
+              <div class="check-actions">
+                <button id="checkGo" class="flat" data-icon="unfold" data-text="inspectCheck"></button>
+                <div id="deferGroup">
+                  <button id="checkLater" data-icon="wait" data-text="later"></button>
+                  <select id="snoozeLength" data-hint="snoozeLength">
+                    <option value="5" data-text="minutes5"></option>
+                    <option value="15" data-text="minutes15"></option>
+                    <option value="30" data-text="minutes30"></option>
+                  </select>
+                </div>
+                <button id="checkDone" class="primary" data-icon="ok" data-text="doneNext" aria-keyshortcuts="e"></button>
+                <button id="checkRestore" class="primary" data-icon="rewind" data-text="restoreCheck" hidden></button>
+              </div>
+            </section>
+            <div id="checkEmpty" hidden>
+              <i data-icon="ok"></i>
+              <h2 id="checkEmptyTitle"></h2>
+              <p id="checkEmptyNote"></p>
+              <button id="checkBack"></button>
+            </div>
+          </div>
+          <footer class="desk-footer">
+            <span><i data-icon="shield"></i><span data-text="deskPrivacy"></span></span>
+            <button id="checkUndo" class="flat" data-icon="back" data-text="undoCheck" hidden></button>
+            <div class="desk-keys">
+              <kbd>J</kbd><kbd>K</kbd><span data-text="changeCheck"></span>
+              <kbd>E</kbd><span data-text="checkKey"></span>
+              <kbd>Esc</kbd><span data-text="back"></span>
+            </div>
+          </footer>
+        </section>
         <section id="board" aria-labelledby="boardTitle" hidden>
           <div class="board-head">
             <div class="board-intro">
               <h1 id="boardTitle" tabindex="-1"></h1>
               <p id="boardNote"></p>
             </div>
-            <svg id="motif" viewBox="0 0 350 88" role="presentation" aria-hidden="true" hidden>
-              <defs>
-                <linearGradient id="inkflow">
-                  <stop offset="0" stop-color="var(--anchor)" stop-opacity="0"/>
-                  <stop offset=".25" stop-color="var(--anchor)"/>
-                  <stop offset=".66" stop-color="var(--accent)"/>
-                  <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <path class="grid" d="M62 12V77M135 12V77M172 12V77M209 12V77M282 12V77"/>
-              <g class="wave" fill="none" stroke="url(#inkflow)" stroke-width=".95">
-                <path d="M0 45H46C70 45 79 24 98 24S149 72 178 72S211 20 245 20S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 26 98 26S149 68 178 68S211 23 245 23S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 28 98 28S148 64 177 64S211 26 245 26S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 30 98 30S148 60 177 60S211 29 245 29S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 32 98 32S147 56 176 56S211 32 245 32S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 34 98 34S147 52 176 52S211 35 245 35S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 36 98 36S146 48 175 48S211 38 245 38S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 38 98 38S146 44 175 44S211 41 245 41S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 40 98 40S145 40 174 40S211 44 245 44S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 42 98 42S145 36 174 36S211 47 245 47S276 45 304 45H350"/>
-                <path d="M0 45H46C70 45 79 44 98 44S144 32 173 32S211 50 245 50S276 45 304 45H350"/>
-              </g>
-              <g fill="var(--anchor)" text-anchor="middle">
-                <path d="M98 11V59" stroke="currentColor" stroke-dasharray="2 2" color="var(--anchor)"/>
-                <circle cx="98" cy="24" r="4.5" stroke="var(--canvas)" stroke-width="2"/>
-                <text x="98" y="75">A 00:23</text>
-              </g>
-              <g fill="var(--accent-ink)" text-anchor="middle">
-                <path d="M245 9V59" stroke="var(--accent-ink)" stroke-dasharray="2 2"/>
-                <circle cx="245" cy="20" r="4.5" stroke="var(--canvas)" stroke-width="2"/>
-                <text x="245" y="75">B 00:32</text>
-              </g>
-            </svg>
             <div class="board-tools">
               <div id="liveTools" hidden>
                 <button id="titles" class="icon-only" data-icon="eye" data-hint="names"></button>
                 <button id="hold" class="icon-only" data-icon="pause" data-hint="pause"></button>
                 <button id="rescan" class="icon-only" data-icon="refresh" data-hint="refresh"></button>
               </div>
-              <button id="caseStudy" class="primary" data-icon="compare" data-text="caseStudy" hidden></button>
+              <button id="reviewStart" class="primary" data-icon="checklist" data-text="deskTitle" aria-keyshortcuts="i" hidden></button>
+              <button id="exitBatch" class="back" data-icon="back" data-text="batchClose" hidden></button>
               <button class="primary" id="findSend" data-icon="clockback" data-text="findSend" aria-keyshortcuts="f"></button>
               <button id="exitFind" class="back" data-icon="back" data-text="overview" hidden></button>
             </div>
           </div>
-          <p id="movedNotice" class="notice" data-text="moved" role="status" hidden></p>
+          <button id="caseStudy" hidden>
+            <span class="case-question"><i data-icon="compare"></i><span data-text="caseQuestion"></span></span>
+            <span class="case-range">
+              <span class="case-stop case-start"><time>A · 00:23</time><span data-text="ev_cleared"></span></span>
+              <span class="case-stop case-link"><time>00:26</time><span data-text="ev_reconnect"></span></span>
+              <span class="case-stop case-end"><time>B · 00:32</time><span data-text="ev_turn"></span></span>
+            </span>
+            <span class="case-cta"><span data-text="caseStudy"></span><i data-icon="right"></i></span>
+          </button>
+          <p id="movedNotice" tabindex="-1" class="notice" data-text="moved" role="status" hidden></p>
           <section id="finder" aria-labelledby="windowTitle" hidden>
+            <div id="historyNav" hidden>
+              <div class="history-track">
+                <button id="olderWindow" class="icon-only" data-icon="right" data-hint="earlierPage"></button>
+                <select id="historyPage" data-hint="pickWindow"></select>
+                <button id="newerWindow" class="icon-only" data-icon="right" data-hint="laterPage"></button>
+                <button id="freshWindow" data-hint="freshPage" class="flat" data-icon="refresh" data-text="freshPage"></button>
+              </div>
+              <span id="historyHint" role="status"></span>
+            </div>
             <div class="window-intro">
               <h2 id="windowTitle"></h2>
               <span id="windowStats"></span>
@@ -162,6 +222,7 @@
                 <button id="boardSort" class="icon-only" data-icon="down"></button>
               </div>
             </div>
+            <div id="searchStatus" role="status" hidden></div>
             <div class="board-columns" aria-hidden="true" id="columnTitles"></div>
           </div>
           <div id="sessions"></div>
@@ -206,8 +267,8 @@
               </div>
             </header>
             <div class="chart">
-              <div id="graph"></div>
-              <div id="tip" role="tooltip" hidden></div>
+              <div id="graph" class="signal-graph"></div>
+              <div id="tip" class="signal-tip" role="tooltip" hidden></div>
             </div>
             <div class="transport">
               <button id="prev" data-icon="prev" class="icon-only" data-hint="prev" aria-keyshortcuts="ArrowLeft"></button>

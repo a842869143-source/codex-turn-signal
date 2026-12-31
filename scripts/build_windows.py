@@ -13,8 +13,8 @@ from turnsignal.server import ASSETS
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
-MODULES = ("__init__", "__main__", "checkpoint", "desktop", "health", "monitor",
-           "offline", "server", "stream", "trace")
+MODULES = ("__init__", "__main__", "checkpoint", "desktop", "health", "history", "monitor",
+           "offline", "report", "server", "stream", "trace")
 PACKAGING = ("Start.cmd", "Demo.cmd", "Check.cmd", "READ-ME.txt", "THIRD-PARTY.txt")
 NAME = "Turn-Signal-" + __version__ + "-windows-x64"
 

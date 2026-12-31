@@ -272,6 +272,24 @@ async function checkLibrary(page) {
   await page.click("#boardSort");
   await page.keyboard.press("/");
   assert.equal(await page.evaluate(()=>document.activeElement.id),"boardSearch");
+  await page.fill("#boardSearch","断线");
+  const row='[data-id="go-retry"]';
+  await waitFor(page,row+" .hit","00:14");
+  assert.ok(await page.isVisible(row+" .hit-ring"));
+  await page.keyboard.press("Enter");
+  await waitFor(page,"#stamp","00:14");
+  await page.click("#overview");
+  assert.equal(await page.inputValue("#boardSearch"),"断线");
+  await page.fill("#boardSearch","00:26");
+  await waitFor(page,row+" .hit","00:26");
+  await page.click(row+" strong");
+  await waitFor(page,"#stamp","00:26");
+  await page.click("#overview");
+  await page.fill("#boardSearch","等待批准");
+  assert.equal(await page.locator(".session-go").count(),1);
+  await page.keyboard.press("ArrowDown");
+  assert.ok(await page.locator(".session-go:focus .hit").count());
+  await checkWidth(page);
   await page.fill("#boardSearch","no matching example");
   await page.click("#sessions .no-results button");
   await page.click("#findSend");
@@ -364,7 +382,10 @@ async function checkBoardLive(page, fixture) {
   await page.click("#findSend");
   await waitFor(page,"#windowStats","3 inputs");
   await page.click("#exitFind");
-  await waitFor(page,"#inbox .unread","1");
+  // A new turn and a later input in that same running turn are distinct
+  // observations, collected into one unread session.
+  await waitFor(page,"#inbox .unread","2");
+  await waitFor(page,'[data-id="scope-unreadRows"] .count',"1");
   await page.keyboard.press("u");
   await waitFor(page,"#heading","Session 02");
   assert.equal(await page.locator("#inbox .unread").count(),0);
@@ -490,7 +511,7 @@ async function live(browser, url, folder, fixture) {
   await page.click("#refresh");
   await page.click("#inbox");
   assert.equal(await page.locator(".change.unseen").count(),unread);
-  assert.equal(await page.locator(".change:not(.unseen)").count(),1);
+  assert.equal(await page.locator(".change:not(.unseen)").count(),2);
   await page.getByRole("button",{name:"Mark all read"}).click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#inbox .unread").count(),0);
@@ -556,6 +577,9 @@ async function run() {
     assert.ok(url);
     browser = await chromium.launch({channel:process.env.TURN_SIGNAL_CHANNEL,headless:true});
     await demo(browser,folder);
+    const demoURL=pathToFileURL(path.join(folder,"demo.html")).href;
+    await require("./browser-desk.cjs")({pageFor,waitFor,checkWidth,browser,url,demoURL,download});
+    await require("./browser-history.cjs")({pageFor,waitFor,checkWidth,browser,url,download});
     await scenarios(browser,url);
     await require("./browser-recovery.cjs")({pageFor,waitFor,checkWidth,browser,url});
     await live(browser,url,folder,fixture);

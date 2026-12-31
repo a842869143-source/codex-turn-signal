@@ -13,9 +13,19 @@ function commandItems() {
     if (!n.disabled && !n.closest("[hidden]")) add(text(key),glyph,info,()=>n.click(),words[key].join(" "));
   }
   const context = finder?.parent || view;
-  if (isDemo() && onBoard) control("caseStudy","caseStudy","compare");
+  if (!finder && isLibrary() && view?.detail) {
+    if (desk && onBoard) {
+      control("deskClose","overview","back","Esc");
+      control("deskSummary","handoff","file");
+      control("checkGo","inspectCheck","unfold","Enter");
+    } else if (!desk) {
+      add(text("deskTitle"),"checklist","I",()=>desk?toggleBoard():showDesk(),words.deskTitle.join(" "));
+    }
+  }
+  if (isBatch() && onBoard && !desk) control("exitBatch","batchClose","back");
+  if (isDemo() && onBoard && !desk) control("caseStudy","caseStudy","compare");
   if (!onBoard && view?.detail) {
-    control("overview",finder?"backFind":isDemo()?"sampleTitle":"overview","overview","O");
+    control("overview",finder?"backFind":desk?"deskTitle":isBatch()?"batchTitle":isDemo()?"sampleTitle":"overview","overview","O");
     if (!finder) control("returnLive",returnKey(),"back");
     control("compare",anchor===null?"compare":"endComparison","compare","C");
     if (anchor!==null) {
@@ -53,7 +63,7 @@ function commandItems() {
         if (finder && !onBoard) toggleBoard();
         openSession(r.key);
       };
-      add(title(r,context),demo?"stack":"chat",demo?text("case"):text("session")+" "+r.key,
+      add(title(r,context),demo?"stack":"chat",demo?text("case"):isBatch()?text("batchTrace")+" "+r.key:text("session")+" "+r.key,
         select,r.key+" "+(demo?words["ex_"+r.key].join(" "):text(statusKey(r.final))));
     }
   }

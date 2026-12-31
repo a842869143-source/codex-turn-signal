@@ -37,6 +37,10 @@ if action == "init":
                                   started_at,completed_at,error_json);
         CREATE TABLE thread_items(thread_id,turn_id,rollout_ordinal,item_type,
                                   created_at_ms,completed_at_ms,item_json);
+        INSERT INTO thread_turns VALUES ('private-test-thread','prior',0,
+                                        'completed',{now - 450},{now - 440},NULL);
+        INSERT INTO thread_items VALUES ('private-test-thread','prior',1,'userMessage',
+                                        {(now - 449)*1000},NULL,'private-test-text');
         INSERT INTO thread_turns VALUES ('private-test-thread','first',1,
                                         'completed',{now - 70},{now - 60},NULL);
         INSERT INTO thread_items VALUES ('private-test-thread','first',2,'userMessage',

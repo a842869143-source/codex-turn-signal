@@ -3,11 +3,11 @@
 // All keys here are temporary viewer numbers or public example slugs.
 // Nothing in the overview or the change list is persisted in the browser.
 let onBoard = false, finder = null, scope = "all", prioritized = false;
-const starredExamples = new Set();
+const starredExamples = new Set(), starredBatch = new Set();
 const changesLog = [];
 let lastLive = new Map();
 const choice = () => document.activeElement?.closest("#scopes button, #sessions button, #buckets button");
-const followed = r => isDemo() ? starredExamples.has(r.key) : !!r.followed;
+const followed = r => isDemo() ? starredExamples.has(r.key) : isBatch() ? starredBatch.has(r.key) : !!r.followed;
 const starLabel = r => followed(r) ? (isDemo()?"unfollowCase":"unfollow") : (isDemo()?"followCase":"follow");
 const positionAt = t => finder.window.captured == null ? duration(t) :
   new Date((finder.window.captured - 300 + t)*1000).toTimeString().slice(0,8);
@@ -35,9 +35,10 @@ function setStar(button, r) {
   button.title = text(starLabel(r));
   button.setAttribute("aria-label",button.title+" · "+title(r));
   button.onclick = () => {
-    if (isDemo()) {
-      if (followed(r)) starredExamples.delete(r.key);
-      else starredExamples.add(r.key);
+    if (isDemo() || isBatch()) {
+      const stars=isDemo() ? starredExamples : starredBatch;
+      if (followed(r)) stars.delete(r.key);
+      else stars.add(r.key);
       render();
       toast(followed(r) ? "starredDemo" : "unstarred");
     } else if (isLive()) {
@@ -49,29 +50,29 @@ function setStar(button, r) {
 // Track actual state transitions, never the ticking clock, a session title,
 // the focus selection, or our own checkpoint/follow toggles.
 function recordChanges(data) {
-  if (data.mode !== "live") {
-    lastLive.clear();
-    return;
-  }
+  if (data.mode!=="live" || data.problem==="unavailable") return;
   const next = new Map();
   for (const r of data.rows) {
-    const f = r.final;
-    const current = {status:statusKey(f), receipt:f.receipt, queue:r.queue, marked:r.marked};
+    const f=r.final;
+    const current={status:statusKey(f),receipt:f.receipt,queue:r.queue,marked:r.marked,
+      turn:r.turnRev,input:r.inputRev,phase:f.phase};
     next.set(r.key,current);
-    const before = lastLive.get(r.key);
-    if (!before || before.marked !== current.marked) continue;
-    let from = before.status, to = current.status;
-    if (from === to) {
-      if (before.receipt !== f.receipt && ["new_turn","new_input","unconfirmed"].includes(f.receipt)) {
-        from = "r_"+before.receipt;
-        to = "r_"+f.receipt;
-      } else if (before.queue > 0 && current.queue > 0 && current.queue !== before.queue) {
-        from = before.queue;
-        to = current.queue;
-      } else continue;
+    const before=lastLive.get(r.key);
+    let change=null;
+    if (before && before.marked===current.marked) {
+      if (before.status!==current.status) change=[before.status,current.status];
+      else if (before.receipt!==current.receipt && ["new_turn","new_input","unconfirmed"].includes(f.receipt))
+        change=["r_"+before.receipt,"r_"+f.receipt];
+      else if (current.turn>before.turn) change=[before.status,"newTurnSeen"];
+      else if (current.input>before.input) change=[before.status,"newInputSeen"];
+      else if (before.queue!=null && current.queue!=null && current.queue!==before.queue)
+        change=[before.queue,current.queue];
+      else if (before.phase!==f.phase) change=["st_"+before.phase,"st_"+f.phase];
     }
-    changesLog.unshift({key:r.key, from, to, at:Date.now(), seen:false});
+    if (change) changesLog.unshift({key:r.key,from:change[0],to:change[1],at:Date.now(),seen:false});
+    recordCheck(r,!!change);
   }
+  dropChecks("live",new Set(next.keys()));
   lastLive = next;
   changesLog.splice(40);
 }
@@ -89,9 +90,7 @@ function syncInbox() {
 }
 function openChange(change) {
   if (!change || !isLive()) return;
-  change.seen = true;
-  $("dialog").close();
-  syncInbox();
+  if ($("dialog").open) $("dialog").close();
   if (!view.rows.some(r=>r.key===change.key)) return toast("leftList");
   openSession(change.key);
 }
@@ -103,11 +102,24 @@ function inboxPanel() {
     changesLog.forEach(c=>{c.seen=true;});
     body.querySelectorAll(".unseen").forEach(n=>n.classList.remove("unseen"));
     allRead.disabled = true;
-    syncInbox();
+    stats.hidden=true;
+    render();
   });
   allRead.disabled = changesLog.every(c=>c.seen);
   const changeText = k => typeof k==="number" ? text("queueCount")+" "+k : text(k);
-  body.append(allRead);
+  const tools=el("div","inbox-tools");
+  const pending=changesLog.filter(c=>!c.seen && view.rows.some(r=>r.key===c.key));
+  const count=new Set(pending.map(c=>c.key)).size;
+  if (view.detail) tools.append(button("","deskTitle","checklist",()=>{
+    $("dialog").close();
+    showDesk();
+  }));
+  tools.append(allRead);
+  const stats=el("p","inbox-stats",lang ? count+" 个会话有 "+pending.length+" 次未读变化" :
+    count+" "+(count===1?"session":"sessions")+" · "+pending.length+
+    (pending.length===1?" unread change":" unread changes"));
+  stats.hidden=!pending.length;
+  body.append(tools,stats);
   for (const c of changesLog) {
     const session = view.rows.find(r=>r.key===c.key);
     const item = button("change"+(c.seen ? "" : " unseen"),null,null,()=>openChange(c));
@@ -132,6 +144,7 @@ function openSession(key, at=null) {
   load({selected:key,screen:"detail",at});
 }
 function toggleBoard() {
+  if (!view?.detail) return;
   if (finder && !onBoard) {
     stop();
     resetInspection();
@@ -141,7 +154,7 @@ function toggleBoard() {
     render();
     $("main").scrollTop = finder.scroll;
     $("sessions").querySelector('[data-id="go-'+finder.key+'"]')?.focus({preventScroll:true});
-  } else if (!onBoard && (isDemo() || isLive())) {
+  } else if (!onBoard && isLibrary()) {
     stop();
     closeRail();
     resetInspection();
@@ -149,7 +162,8 @@ function toggleBoard() {
     cursor = last();
     render();
     $("main").scrollTop = 0;
-    $("boardTitle").focus({preventScroll:true});
+    if (desk) focusCheck();
+    else $("boardTitle").focus({preventScroll:true});
     if (isLive() && !paused) load({},true);
   }
 }
@@ -172,6 +186,7 @@ function reviewResult(key, at) {
   resetInspection();
   const detail = finder.window.entries[key];
   const r = {key:"recent",captured:finder.window.captured,final:detail.frames.at(-1)};
+  finder.visit++;
   finder.scroll = $("main").scrollTop;
   finder.key = key;
   view = {mode:"replay",rows:[r],selected:r.key,detail};
@@ -214,7 +229,7 @@ function windowHeader(entries) {
     }
   }
   const slot = finder.slot;
-  const interval = i => positionAt(30*i)+" – "+positionAt(30*i+(i===9 ? 30 : 29));
+  const interval = i => positionAt(30*i)+" – "+positionAt(30*i+(i===9 && !finder.window.page ? 30 : 29));
   $("windowTitle").textContent = slot === null ? positionAt(0)+" – "+positionAt(300) : interval(slot);
   const totalsLabel = counts({inputs,turns}).split(" · ");
   $("windowStats").replaceChildren(...totalsLabel.map((part,i)=>
@@ -249,7 +264,7 @@ function windowHeader(entries) {
 
 // Event stems are located on the real trace clock. Closed ranges require both
 // observations, so a single queued or disconnected sample never invents a span.
-function strip(events, end) {
+function strip(events, end, hit) {
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("aria-hidden","true");
   function draw(tag,attrs) {
@@ -292,6 +307,7 @@ function strip(events, end) {
                    width:3.8,height,rx:1.9,class:cls});
     }
   }
+  if (hit) draw("circle",{cx:x(hit.t),cy:"50%",r:9.5,class:"hit-ring"});
   return svg;
 }
 function stripTarget(e, host, events, end) {
@@ -307,7 +323,7 @@ function stripTarget(e, host, events, end) {
   }
   return best && best.distance <= 17 ? best : null;
 }
-function inspectStrip(bar, events, end) {
+function inspectStrip(bar, events, end, r) {
   const tip = el("div","strip-tip");
   tip.hidden = true;
   tip.setAttribute("aria-hidden","true");
@@ -317,7 +333,7 @@ function inspectStrip(bar, events, end) {
     const target=stripTarget(e,bar,events,end);
     tip.hidden=!target;
     if (!target) return;
-    tip.textContent=(finder ? positionAt(target.t) : duration(target.t))+"  "+text("ev_"+target.kind);
+    tip.textContent=(finder ? positionAt(target.t) : rowTime(r,target.t))+"  "+text("ev_"+target.kind);
     const width=bar.clientWidth;
     const half=tip.offsetWidth/2;
     const spot=6+(width-12)*target.t/Math.max(1,end);
@@ -335,13 +351,14 @@ function boardSubtitle(r) {
   if (f.receipt==="unconfirmed") return text("ev_cleared");
   const fact = r.events.filter(e=>!["gap","tail","mark"].includes(e[1])).at(-1);
   if (isLive() && r.updated) return text("moreSession")+" "+localTime(r.updated);
-  return fact ? text("ev_"+fact[1])+" · "+duration(fact[0]) : text("noScan");
+  return fact ? text("ev_"+fact[1])+" · "+rowTime(r,fact[0]) : text("noScan");
 }
-function sessionLine({r,stats}) {
+function sessionLine({r,stats,hit}) {
   const f = r.final;
   const events = stats ? stats.events : r.events;
   const end = stats ? 300 : f.t;
-  const info = stats ? (stats.partial ? text("partial") : stats.inputs ? text("ev_input") : stats.turns ? text("shortStart") : text("noActivity")) :
+  const info = hit ? rowTime(r,hit.t)+" · "+text("ev_"+hit.kind) :
+    stats ? (stats.partial ? text("partial") : stats.inputs ? text("ev_input") : stats.turns ? text("shortStart") : text("noActivity")) :
     boardSubtitle(r);
   const line = el("div","session-line");
   const star = button("icon-only star",null,null,null);
@@ -349,9 +366,13 @@ function sessionLine({r,stats}) {
   setStar(star,r);
   star.hidden=!!finder;
   const bar = el("div","strip");
-  bar.append(strip(events,end));
-  inspectStrip(bar,events,end);
-  const n = button("session-go",null,null,e=>openSession(r.key,e.detail ? stripTarget(e,bar,events,end) : null));
+  bar.append(strip(events,end,hit));
+  inspectStrip(bar,events,end,r);
+  const n = button("session-go",null,null,e=>{
+    // An explicit point on the strip takes priority over an event search.
+    const point=e.detail ? stripTarget(e,bar,events,end) : null;
+    openSession(r.key,point || hit);
+  });
   n.dataset.id="go-"+r.key;
   const identity=el("div","identity");
   const glyph=el("i","case-icon "+tone(f));
@@ -365,9 +386,10 @@ function sessionLine({r,stats}) {
     sub.title=text("marked");
     sub.append(pin);
   }
-  const subtitle=el("span","",info);
+  const subtitle=el("span",hit?"hit":"",info);
   subtitle.title=info;
   sub.append(subtitle);
+  if (!stats && unreadFor(r)) sub.prepend(unreadBadge(r));
   copy.append(name,sub);
   identity.append(glyph,copy);
   const status=el("div","row-status");
@@ -381,7 +403,7 @@ function sessionLine({r,stats}) {
     const toneClass = f.state==="unknown" && !uncertain(f) ? "gray" : tone(f);
     status.classList.add(toneClass);
     status.append(el("i","status-dot"),el("span","",text(statusKey(f))));
-    time=el("time","row-span",duration(end));
+    time=el("time","row-span",rowTime(r,end));
   }
   const arrow=icon("right");
   arrow.classList.add("go-arrow");
@@ -402,12 +424,14 @@ function boardRows() {
   const all = view.rows.map(r=>({r,stats:finder ? windowStats(r) : null}));
   const matches = {
     all:()=>true,attention:({r})=>isReview(r),
+    unreadRows:({r})=>unreadFor(r)>0,
     active:({r})=>!isReview(r) && r.final.state==="running",
     following:({r})=>followed(r),marked:({r})=>r.marked,
     matched:({stats})=>stats.last>=0,partial:({stats})=>stats.partial,
   };
   if (finder) windowHeader(all);
   const keys=finder ? ["matched","all","partial"] : ["all","attention","active","following"];
+  if (!finder && isLive()) keys.splice(1,0,"unreadRows");
   if (!finder && isLive() && all.some(({r})=>r.marked)) keys.push("marked");
   if (!keys.includes(scope)) scope=keys[0];
   $("scopes").replaceChildren();
@@ -421,15 +445,15 @@ function boardRows() {
     $("scopes").append(tab);
   }
   const query=$("boardSearch").value.trim().toLowerCase();
-  let subset=all.filter(item=>matches[scope](item) &&
-    (title(item.r)+(finder ? "" : " "+text(statusKey(item.r.final)))).toLowerCase().includes(query));
+  const subset=all.filter(item=>matches[scope](item) && matchRow(item,query));
+  searchSummary(subset,query);
   if (finder) subset.sort((a,b)=>b.stats.last-a.stats.last);
-  else subset.sort((a,b)=>Number(followed(b.r))-Number(followed(a.r)) ||
-    (prioritized ? priority(a.r)-priority(b.r) : 0));
+  else subset.sort((a,b)=>(prioritized ? priority(a.r)-priority(b.r) : 0) ||
+    Number(followed(b.r))-Number(followed(a.r)));
   const sessions=$("sessions");
   sessions.replaceChildren(...subset.map(sessionLine));
   if (!subset.length) {
-    const none=el("div","no-results",text(finder && !query && scope==="matched"?"noRecords":"noMatch"));
+    const none=el("div","no-results",text(finder && !query && scope==="matched"?"noRecords":!query && scope==="unreadRows"?"unreadEmpty":"noMatch"));
     none.append(button("flat","showEverything",null,()=>{
       $("boardSearch").value="";
       scope="all";
@@ -450,18 +474,19 @@ function boardRows() {
 }
 function overviewChrome() {
   const board=onBoard && !!view?.detail;
-  const supported=isDemo() || isLive();
+  const supported=isLibrary();
   if (board) closeRail();
   $("pause").disabled=$("refresh").disabled=false;
   document.body.classList.toggle("is-board",board);
-  $("board").hidden=$("boardBrand").hidden=$("boardModes").hidden=!board;
+  $("boardBrand").hidden=$("boardModes").hidden=!board;
+  $("board").hidden=!board || !!desk;
   $("path").hidden=board;
   $("overview").hidden=board || !view.detail || (!supported && !finder);
   $("source").hidden=supported || !!finder;
   if (!$("overview").hidden) {
-    const labelKey=finder ? "findSend" : isDemo() ? "sampleTitle" : "overview";
-    label($("overview"),labelKey,finder ? "clockback" : "overview");
-    hint($("overview"),finder ? "backFind" : isLive() ? "overviewHint" : labelKey);
+    const labelKey=finder ? "findSend" : desk ? "deskTitle" : isBatch() ? "batchTitle" : isDemo() ? "sampleTitle" : "overview";
+    label($("overview"),labelKey,finder ? "clockback" : desk ? "checklist" : "overview");
+    hint($("overview"),finder ? "backFind" : !desk && isLive() ? "overviewHint" : labelKey);
   }
   $("star").hidden=board || !supported || !view.detail;
   if (!$("star").hidden) setStar($("star"),row());
@@ -471,35 +496,39 @@ function overviewChrome() {
   if (modes.parentNode!==dock) dock.append(modes);
   modes.hidden=offline || demoOnly || !!finder;
   syncInbox();
-  if (!board) {
+  if (board) $("heading").textContent = $("heading").title = "";
+  if (!board || desk) {
     $("sessions").replaceChildren();
     return;
   }
-  $("heading").textContent = $("heading").title = "";
   const live=isLive();
-  $("motif").toggleAttribute("hidden",!isDemo() || !!finder);
-  $("boardTitle").textContent=text(finder ? "findHeading" : live ? "boardTitle" : "sampleTitle");
+  $("boardTitle").textContent=text(finder ? "findHeading" : live ? "boardTitle" : isBatch() ? "batchTitle" : "sampleTitle");
   const note=$("boardNote");
   note.classList.toggle("scanning",live && !paused && !finder && $("connection").hidden);
   note.textContent=text(finder ? live?"findNote":"findDemoNote" : live ?
-    ($("connection").hidden ? paused?"pausedView":"auto" : "lost") : "sampleNote");
+    ($("connection").hidden ? paused?"pausedView":"auto" : "lost") : isBatch()?"batchNote":"sampleNote");
   if (live && !finder && $("connection").hidden && !paused) note.append(" · "+text("liveNote"));
-  $("boardSearch").placeholder=text(live?"filter":"searchDemo");
+  $("boardSearch").placeholder=text(finder?"searchTime":live?"searchSignals":isBatch()?"searchTraces":"searchCases");
+  $("boardSearch").title=text(finder?"searchTime":"searchSignalsTip");
   $("boardSearch").setAttribute("aria-label",$("boardSearch").placeholder);
   $("liveTools").hidden=!live;
   $("caseStudy").hidden=!!finder || !isDemo();
-  $("findSend").classList.toggle("primary",live);
+  $("findSend").classList.remove("primary");
+  $("exitBatch").hidden=!isBatch();
+  updateDeskEntry();
+  historyNavigation();
   $("hold").hidden=$("rescan").hidden=!!finder;
   label($("titles"),null,showNames?"hide":"eye");
   hint($("titles"),showNames?"hide":"names");
   label($("hold"),null,paused?"play":"pause");
   hint($("hold"),paused?"resume":"pause");
   $("finder").hidden=$("exitFind").hidden=!finder;
-  $("findSend").hidden=!!finder;
+  $("findSend").hidden=!!finder || isBatch();
   $("findSend").disabled=live && !$("connection").hidden;
   $("board").classList.toggle("finding",!!finder);
   $("scopes").setAttribute("aria-label",text("narrow"));
-  const headings=[isDemo()?"case":"session",finder?"events":"state",finder?"windowFull":"allSignals",finder?"newestTime":"length"];
+  const headings=[isDemo()?"case":isBatch()?"batchTrace":"session",finder?"events":"state",
+    finder?finder.window.page?"olderWindow":"windowFull":"allSignals",finder?"newestTime":isBatch()?"axisEnd":"length"];
   $("columnTitles").replaceChildren(...headings.map(k=>el("span","",text(k))));
   $("legend").replaceChildren();
   for (const key of (finder ? ["delivery","phase"] : ["delivery","phase","progress","connection","risk"])) {

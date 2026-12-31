@@ -27,7 +27,7 @@ TURN_SIGNAL_CHANNEL=chrome node scripts/browser-test.cjs
 
 In PowerShell use `$env:TURN_SIGNAL_CHANNEL = 'msedge'` followed by `node scripts/browser-test.cjs`. The test uses `python` from PATH by default. Set `TURN_SIGNAL_PYTHON` to test another interpreter, including an unpacked portable runtime. Set `TURN_SIGNAL_ARTIFACTS` to an existing directory to capture screenshots of synthetic examples.
 
-The browser checks cover both languages, keyboard navigation, narrow screens, light and dark themes, playback, filtering, comparisons and untimed traces. The multi-session fixture exercises stars, title masking, unread changes and frozen five-minute windows. Recovery checks simulate lost connections, busy stores and moved sessions. Offline tests disable networking and re-export a report to check that the original selection and search text cannot leak into a replacement trace.
+The browser checks cover both languages, keyboard navigation, narrow screens, light and dark themes, playback, filtering, comparisons and untimed traces. [Review tests](scripts/browser-desk.cjs) exercise keyboard focus, snooze expiry, batch replacement and handoff privacy. [History tests](scripts/browser-history.cjs) cover paging, cached snapshots, title masking and slow responses after navigation. Recovery checks simulate lost connections, busy stores and moved sessions. Offline tests disable networking and re-export a report to check that the original selection and search text cannot leak into a replacement trace.
 
 ## Boundaries worth preserving
 
@@ -35,7 +35,9 @@ The browser checks cover both languages, keyboard navigation, narrow screens, li
 - `checkpoint.py` compares two observations from one thread. It must not mistake an older turn for a new submission.
 - `trace.py` validates a closed schema and reduces it without clocks, files, network access or random choices. Data gaps should remain visible.
 - `monitor.py` keeps private thread IDs local to one process. The browser sees short numbers and, only when requested, titles. Shared traces omit both.
-- Five-minute searches share a read transaction in `desktop.py`. Keep the two event sources independent and signal missing or truncated records for the affected session. Test both languages and the offline examples when changing `web/overview.js`.
+- `history.py` accepts a fixed capture time for up to twelve five-minute pages. Each page shares a read transaction across sessions in `desktop.py`. Test both sides of each boundary. Keep the two event sources independent and signal missing or truncated records for the affected session. Test both languages and the offline examples when changing `web/overview.js`.
+- `web/desk.js` keeps review decisions local to the tab. Previewing a session must preserve unread changes. Acknowledgment, alert state and read status serve different purposes.
+- `report.py` summarizes one validated trace using the same labels and frame indexing as the viewer. Test Markdown and JSON with both languages, including a partial history and an untimed trace. Keep the `words` table in `web/i18n.js` parseable as JSON after removal of its final trailing comma.
 - `health.py` only returns source codes and a recent count. Keep diagnostic output independent from the state of live observations.
 - `offline.py` builds HTML with a static template and selected observations. `web/local.js` validates and replays imported JSON. Run the unit suite with Node available when changing the vocabulary or reducer. The differential test checks the browser result against Python at every frame.
 

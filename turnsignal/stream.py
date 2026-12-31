@@ -4,7 +4,7 @@ import json
 from collections import deque
 from datetime import datetime
 
-from .trace import MAX_EVENTS, trace
+from .trace import MAX_EVENTS, TERMINAL, WORK, trace
 
 
 def _exec(obj):
@@ -56,6 +56,10 @@ class _Capture:
         self.thread = None
         self.environment = None
         self.turn = None
+        self.previous_turn = None
+        self.pending_turn = None
+        self.started = False
+        self.finished = False
         self.disconnected = False
         self.waiting = False
 
@@ -65,7 +69,39 @@ class _Capture:
             raise ValueError
         setattr(self, key, value)
 
+    def _accept_turn(self, incoming, started):
+        # The next turn may have started without an ID. An old completion
+        # must not supply its identity by accident.
+        if incoming is not None and incoming == self.previous_turn:
+            return False
+        if started:
+            # The capture can begin on a message before the first explicit
+            # start. Do not count a repeated start for a known turn twice.
+            if incoming is not None and incoming == self.turn and (self.started or self.finished):
+                return False
+            if self.turn and (self.started or self.finished):
+                self.previous_turn = self.turn
+            self.turn = None
+            self.started = True
+        if incoming is not None:
+            if self.turn is not None and incoming != self.turn:
+                return False
+            self.bind("turn", incoming)
+        return True
+
     def parse(self, obj):
+        kind = self._parse(obj)
+        # A late tool or message notification can arrive after completion.
+        # It does not establish that another turn started.
+        if kind == "turn":
+            self.finished = False
+        elif kind in TERMINAL:
+            self.finished = True
+        elif self.finished and kind in WORK:
+            return "gap"
+        return kind
+
+    def _parse(self, obj):
         if "method" in obj:
             self.bind("source", "app-server")
             self.bind("clock", "seconds" if "timestamp" in obj else "steps")
@@ -79,7 +115,21 @@ class _Capture:
             self.bind("clock", "seconds")
             if typ == "session_meta":
                 self.bind("thread", obj["payload"]["id"])
-            return _rollout(obj)
+            kind = _rollout(obj)
+            if kind:
+                incoming = obj["payload"].get("turn_id")
+                if kind == "input" and self.finished:
+                    # Rollouts may record inputs immediately before a start.
+                    # A stale item must not revive the previous turn.
+                    if incoming is not None:
+                        if (incoming in (self.turn, self.previous_turn)
+                                or (self.pending_turn is not None and incoming != self.pending_turn)):
+                            return "gap"
+                        self.bind("pending_turn", incoming)
+                    return "pending_input"
+                if not self._accept_turn(incoming, kind == "turn"):
+                    return "gap"
+            return kind
         if typ in ("turn.started", "turn.completed", "turn.failed", "thread.started",
                    "error", "item.started", "item.completed", "item.updated"):
             self.bind("source", "exec")
@@ -106,12 +156,8 @@ class _Capture:
         if method in ("turn/started", "turn/completed", "item/started", "item/completed", "error"):
             incoming = (params["turn"].get("id") if method.startswith("turn/")
                         else params.get("turnId"))
-            if incoming is not None:
-                if method != "turn/started" and self.turn is not None and self.turn != incoming:
-                    return "gap"
-                if method == "turn/started":
-                    self.turn = None
-                self.bind("turn", incoming)
+            if not self._accept_turn(incoming, method == "turn/started"):
+                return "gap"
         if method in ("thread/environment/disconnected", "thread/environment/connected"):
             self.bind("environment", params["environmentId"])
             was_disconnected = self.disconnected
@@ -169,6 +215,7 @@ def _failure(error):
 def convert(stream):
     """Consume one binary file locally. Never echo untrusted data in diagnostics."""
     rows = deque(maxlen=MAX_EVENTS)
+    pending = deque(maxlen=MAX_EVENTS)
     capture = _Capture()
     now = count = lineno = 0
     truncated = False
@@ -181,6 +228,16 @@ def convert(stream):
                 continue
             obj = json.loads(raw)
             kind = capture.parse(obj)
+            if pending and kind and kind != "pending_input":
+                # Buffer timestamps only. A matching start preserves their
+                # original order and timing without retaining raw messages.
+                if kind == "turn" and capture.pending_turn in (None, capture.turn):
+                    rows.extend((t, "input") for t in pending)
+                    count += len(pending)
+                else:
+                    truncated = True
+                pending.clear()
+                capture.pending_turn = None
             if kind == "gap":
                 truncated = True
                 continue
@@ -194,13 +251,16 @@ def convert(stream):
                 now = max(t, now)
             elif kind:
                 now = count
-            if kind:
+            if kind == "pending_input":
+                truncated |= len(pending) == MAX_EVENTS
+                pending.append(now)
+            elif kind:
                 rows.append((now, kind))
                 count += 1
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, OSError, RecursionError):
             raise ValueError(f"Invalid or oversized Codex event at line {lineno}") from None
     if not rows:
         raise ValueError("No recognized events")
-    if truncated or count > MAX_EVENTS:
+    if pending or truncated or count > MAX_EVENTS:
         rows.append((now, "gap"))
     return trace(rows, now=now, source=capture.source, clock=capture.clock)

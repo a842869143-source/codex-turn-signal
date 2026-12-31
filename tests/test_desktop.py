@@ -1,11 +1,14 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
-from turnsignal.desktop import scan
+from turnsignal.checkpoint import Checkpoint
+from turnsignal.desktop import recent, recent_many, scan
 from turnsignal.monitor import Monitor
 from turnsignal.trace import replay
 
@@ -118,6 +121,59 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(replay(row.report())[-1]["state"], "incomplete")
         self.assertFalse((self.home / ".codex-global-state.sqlite").exists())
 
+    def test_impossible_end_times_cannot_create_a_completed_turn(self):
+        for end in ("40", "130", "NULL", "160.5"):
+            with self.subTest(end=end):
+                self.sql("thread_history_1", f"""
+                    UPDATE thread_turns SET status='completed',completed_at={end}
+                    WHERE turn_id='new'
+                """)
+                row, = scan(self.home, now=300)
+                self.assertEqual(row.missing, ["history"])
+                self.assertEqual(replay(row.report())[-1]["state"], "incomplete")
+                self.assertNotIn("end", [kind for _, kind in row.events])
+        self.sql("thread_history_1", """
+            UPDATE thread_turns SET status='inProgress', completed_at=NULL WHERE turn_id='new';
+            UPDATE thread_items SET completed_at_ms=110000 WHERE item_type='commandExecution';
+        """)
+        row, = scan(self.home, now=300)
+        self.assertEqual(replay(row.report())[-1]["state"], "incomplete")
+        self.assertNotIn("tool_end", [kind for _, kind in row.events])
+
+    def test_busy_history_is_waited_for_once_per_transaction(self):
+        self.sql("state_5", """
+            INSERT INTO threads VALUES ('another', 'cli', 0, 200, '', 'private');
+            INSERT INTO threads VALUES ('third', 'cli', 0, 201, '', 'private');
+        """)
+        connection = sqlite3.connect
+        failed = []
+
+        class CountingConnection(sqlite3.Connection):
+            def execute(self, statement, *args):
+                try:
+                    return super().execute(statement, *args)
+                except sqlite3.OperationalError:
+                    failed.append(statement)
+                    raise
+
+        def opened(*args, **options):
+            return connection(*args, **{**options, "timeout": 0, "factory": CountingConnection})
+
+        with closing(connection(self.home / "thread_history_1.sqlite")) as writer:
+            writer.execute("BEGIN EXCLUSIVE")
+            with patch("turnsignal.desktop.sqlite3.connect", side_effect=opened):
+                rows = scan(self.home, now=300)
+                self.assertEqual(len(rows), 3)
+                self.assertTrue(all(row.missing == ["history"] for row in rows))
+                self.assertEqual(len(failed), 1)
+                failed.clear()
+                history = recent_many(self.home, [row.thread for row in rows], now=300)
+                self.assertEqual(len(history), 3)
+                self.assertTrue(all(replay(t)[-1]["state"] == "incomplete"
+                                    for t in history.values()))
+                self.assertEqual(len(failed), 1)
+        self.assertTrue(all(not row.missing for row in scan(self.home, now=301)))
+
     def test_bounded_window_with_older_input_records(self):
         self.sql("thread_history_1", "".join(
             f"INSERT INTO thread_items VALUES ('private-id','new',{i},'agentMessage',160000,160000,'');"
@@ -128,6 +184,34 @@ class DesktopTests(unittest.TestCase):
         self.assertIn([0, "tail"], row.report()["events"])
         self.assertLessEqual(len(row.events), 50)
         self.assertEqual(replay(row.report())[-1]["state"], "quiet")
+
+    def test_new_input_ordinal_uses_its_recorded_time_even_behind_the_tail(self):
+        before, = scan(self.home, now=300)
+        self.sql("thread_history_1", """
+            INSERT INTO thread_items VALUES ('private-id','new',13,'userMessage',295900,NULL,'secret');
+        """)
+        for tail in (False, True):
+            if tail:
+                self.sql("thread_history_1", """
+                    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<49)
+                    INSERT INTO thread_items SELECT 'private-id','new',13+i,'agentMessage',
+                                                    309000,NULL,'secret' FROM n;
+                """)
+            for stamp in (299999, 300000, 301000):
+                with self.subTest(tail=tail, stamp=stamp):
+                    self.sql("thread_history_1", f"""
+                        UPDATE thread_items SET created_at_ms={stamp} WHERE rollout_ordinal=13
+                    """)
+                    after, = scan(self.home, now=310)
+                    self.assertEqual(after.windowed, tail)
+                    data = Checkpoint(before).observe(after)
+                    final = replay(data)[-1]
+                    if stamp < 300000:
+                        self.assertEqual((final["state"], final["receipt"]), ("incomplete", "watching"))
+                    else:
+                        self.assertEqual(final["receipt"], "new_input")
+                    self.assertNotIn("secret", json.dumps(data))
+                    self.assertNotIn(str(stamp), json.dumps(data))
 
     def test_conflicting_queue_evidence_from_paused_send(self):
         # Public incident openai/codex#67009. All data below is synthetic.
@@ -143,7 +227,6 @@ class DesktopTests(unittest.TestCase):
         self.assertNotIn("reason", json.dumps(row.report()))
 
     def test_five_minute_review_counts_only_input_and_turn_starts_in_one_session(self):
-        from turnsignal.desktop import recent
         self.sql("thread_history_1", """
             INSERT INTO thread_items VALUES ('other','x',120,'userMessage',351000,NULL,'hidden');
             INSERT INTO thread_items VALUES ('private-id','new',13,'userMessage',352400,NULL,'hidden');
@@ -164,3 +247,36 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual((blank["turns"], blank["inputs"], blank["state"]), (0, 0, "history"))
         self.sql("thread_history_1", "DROP TABLE thread_items")
         self.assertEqual(replay(recent(self.home, "private-id", now=400))[-1]["state"], "incomplete")
+
+    def test_five_minute_review_merges_same_second_by_rollout_order(self):
+        self.sql("thread_history_1", """
+            INSERT INTO thread_items VALUES ('private-id','old',9,'userMessage',100001,NULL,'private');
+            INSERT INTO thread_items VALUES ('private-id','new',12,'userMessage',100500,NULL,'private');
+        """)
+        data = recent(self.home, "private-id", now=400)
+        self.assertEqual(data["events"], [[0, "window"], [0, "input"], [0, "turn"],
+                                          [0, "input"], [1, "input"]])
+        self.assertNotIn("private", json.dumps(data))
+        for ordinal in ("10", "NULL", "'bad'"):
+            with self.subTest(ordinal=ordinal):
+                self.sql("thread_history_1", f"""
+                    UPDATE thread_items SET rollout_ordinal={ordinal} WHERE created_at_ms=100001
+                """)
+                item = recent(self.home, "private-id", now=400)
+                frame = replay(item)[-1]
+                self.assertEqual((frame["state"], frame["turns"], frame["inputs"]),
+                                 ("incomplete", 1, 3))
+
+    def test_bad_window_times_do_not_turn_unknowns_into_zero_activity(self):
+        for stamp in ("401", "NULL", "'invalid'", "200.5"):
+            with self.subTest(stamp=stamp):
+                self.sql("thread_history_1", f"""
+                    UPDATE thread_turns SET started_at={stamp} WHERE turn_id='old'
+                """)
+                key = "private-id"
+                current = replay(recent(self.home, key, now=400))[-1]
+                self.assertEqual((current["turns"], current["inputs"]), (1, 1))
+                self.assertEqual(current["state"], "incomplete")
+                older = recent_many(self.home, [key], now=400, historical=True)[key]
+                self.assertEqual(replay(older)[-1]["state"],
+                                 "history" if stamp == "401" else "incomplete")

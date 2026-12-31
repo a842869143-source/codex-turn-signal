@@ -80,7 +80,8 @@ function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip, a
     add("line",{x1,y1,x2,y2,class:cls});
   }
   const defs=add("defs",{});
-  const hatch=add("pattern",{id:"hatch",width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(35)"},undefined,defs);
+  const hatchId=host.id+"-hatch";
+  const hatch=add("pattern",{id:hatchId,width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(35)"},undefined,defs);
   add("path",{d:"M0 0V6",class:"hatch"},undefined,hatch);
   // Only a pair of explicit start and end observations can form a band.
   const bands=[];
@@ -145,7 +146,7 @@ function drawGraph(host, trace, frames, cursor, jump, text, format, zoom, tip, a
     const g=add("g",{class:lane+" band"+(i>cursor?" future":"")});
     const box={x:a,y:cy-11,width:b-a,height:22,rx:5};
     add("rect",{...box,class:"interval"},undefined,g);
-    if (lane==="connection") add("rect",{...box,fill:"url(#hatch)"},undefined,g);
+    if (lane==="connection") add("rect",{...box,fill:"url(#"+hatchId+")"},undefined,g);
     const caption=text(lane==="delivery"?"shortQueue":"shortOffline");
     const delta = trace.clock==="seconds" ? "  "+(t-from)+text("seconds") : "";
     const label=add("text",{x:(a+b)/2,y:cy+4,class:"interval-label","text-anchor":"middle"},caption+delta,g);

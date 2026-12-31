@@ -115,3 +115,95 @@ class StreamTests(unittest.TestCase):
             self.assertEqual(final["phase"], "running")
             self.assertEqual(final["state"], "incomplete")
             self.assertNotIn("old", json.dumps(data))
+
+    def test_rollout_turn_ids_prevent_late_or_unrelated_work(self):
+        def row(t, kind, turn):
+            return dict(type="event_msg", timestamp=f"2026-05-01T10:00:0{t}Z",
+                        payload={"type": kind, "turn_id": turn, "message": "private"})
+
+        for late in ("task_complete", "turn_complete", "turn_aborted", "error",
+                     "user_message", "exec_command_end"):
+            with self.subTest(late=late):
+                data = convert(stream(row(1, "task_started", "private-first"),
+                                      row(2, "task_complete", "private-first"),
+                                      row(3, "turn_started", "private-second"),
+                                      row(4, late, "private-first")))
+                final = replay(data)[-1]
+                self.assertEqual((final["phase"], final["state"]), ("running", "incomplete"))
+                self.assertNotIn("private", json.dumps(data))
+        normal = convert(stream(row(1, "task_started", "first"),
+                                row(2, "task_complete", "first"),
+                                row(3, "task_started", "second"),
+                                row(4, "task_complete", "second")))
+        self.assertEqual(replay(normal)[-1]["state"], "end")
+        early = convert(stream(row(1, "user_message", "one"), row(2, "task_started", "one")))
+        self.assertEqual(early["events"], [[0, "input"], [1, "turn"]])
+        duplicate = convert(stream(row(1, "task_started", "one"),
+                                   row(2, "task_started", "one")))
+        self.assertEqual(replay(duplicate)[-1]["state"], "incomplete")
+        self.assertEqual(sum(kind == "turn" for _, kind in duplicate["events"]), 1)
+
+    def test_late_work_cannot_reopen_an_explicitly_completed_turn(self):
+        def row(method, **params):
+            return dict(method=method, params=dict(threadId="private", **params))
+        start = row("turn/started", turn={"id": "one"})
+        completed = row("turn/completed", turn={"id": "one", "status": "completed"})
+        for item in ("commandExecution", "agentMessage", "fileChange"):
+            with self.subTest(item=item):
+                data = convert(stream(start, completed,
+                    row("item/completed", item={"type": item}, turnId="one")))
+                final = replay(data)[-1]
+                self.assertEqual((final["phase"], final["state"]), ("end", "incomplete"))
+                self.assertNotIn("private", json.dumps(data))
+        fresh = convert(stream(start, completed, row("turn/started", turn={"id": "two"}),
+                      row("item/completed", item={"type": "commandExecution"}, turnId="two")))
+        self.assertEqual(replay(fresh)[-1]["state"], "running")
+
+    def test_earlier_turn_cannot_end_a_new_turn_without_an_id(self):
+        def event(method, **turn):
+            return dict(method=method, params={"threadId": "private", "turn": turn})
+        def row(t, kind, **payload):
+            return dict(type="event_msg", timestamp=f"2026-04-01T00:00:0{t}Z",
+                        payload=dict(type=kind, **payload))
+
+        for items in [
+            (event("turn/started", id="old"), event("turn/completed", id="old", status="completed"),
+             event("turn/started"), event("turn/completed", id="old", status="completed")),
+            (row(1, "task_started", turn_id="old"), row(2, "task_complete", turn_id="old"),
+             row(3, "task_started"), row(4, "task_complete", turn_id="old")),
+        ]:
+            data = convert(stream(*items))
+            last = replay(data)[-1]
+            self.assertEqual((last["phase"], last["state"]), ("running", "incomplete"))
+            self.assertEqual([kind for _, kind in data["events"]], ["turn", "end", "turn", "gap"])
+            self.assertNotIn("old", json.dumps(data))
+
+    def test_rollout_between_turn_inputs_need_a_matching_start(self):
+        def row(t, kind, **payload):
+            return dict(type="event_msg", timestamp=f"2026-04-01T00:00:0{t}Z",
+                        payload=dict(type=kind, **payload))
+
+        previous = [row(0, "task_started", turn_id="old"), row(1, "task_complete", turn_id="old")]
+        for fields in ({}, {"turn_id": "private-new"}):
+            with self.subTest(fields=fields):
+                data = convert(stream(*previous, row(2, "user_message", message="secret", **fields),
+                                      row(3, "token_count"), row(4, "user_message", **fields),
+                                      row(5, "task_started", turn_id="private-new"),
+                                      row(6, "task_complete", turn_id="private-new")))
+                self.assertEqual(data["events"], [[0, "turn"], [1, "end"], [2, "input"],
+                                                  [4, "input"], [5, "turn"], [6, "end"]])
+                self.assertEqual(replay(data)[-1]["state"], "end")
+                self.assertNotIn("private", json.dumps(data))
+                self.assertNotIn("secret", json.dumps(data))
+        for extra in [
+            [row(2, "user_message", turn_id="old"), row(3, "task_started", turn_id="new")],
+            [row(2, "user_message", turn_id="other"), row(3, "task_started", turn_id="new")],
+            [row(2, "user_message", turn_id="new")],
+            [row(2, "user_message")],
+        ]:
+            data = convert(stream(*previous, *extra))
+            self.assertNotIn("input", [kind for _, kind in data["events"]])
+            final = replay(data)[-1]
+            self.assertEqual(final["state"], "incomplete")
+            if len(extra) == 1:
+                self.assertEqual(final["phase"], "end")

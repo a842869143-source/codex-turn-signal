@@ -16,12 +16,19 @@ from .health import health
 from .monitor import Monitor
 from .server import LIMIT, local_server
 from .offline import document
+from .report import build_report, markdown
 from .stream import convert
 from .trace import parse_json, replay
 
 
-def parser():
-    p = argparse.ArgumentParser(prog="turnsignal", description="Read-only Codex task diagnostics")
+class _ReportParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse normally echoes bad values, including private paths.
+        super().error("Invalid report options. See turnsignal report --help.")
+
+
+def parser(parser_class=argparse.ArgumentParser):
+    p = parser_class(prog="turnsignal", description="Read-only Codex task diagnostics")
     p.add_argument("--version", action="version", version=__version__)
     commands = p.add_subparsers(dest="command")
     live = commands.add_parser("live", help="Monitor recent local Codex threads (default)")
@@ -42,8 +49,15 @@ def parser():
             cmd.add_argument("--frame", type=int, help="Zero-based frame number (default: final)")
     html = commands.add_parser("html", help="Write a standalone HTML demo or trace viewer to stdout")
     html.add_argument("path", nargs="?", help="Trace JSON, - for stdin, or omit for examples")
-    html.add_argument("--frame", type=int, help="Open at this zero-based frame (default: final)")
-    html.add_argument("--compare", type=int, help="Pin frame A for comparison with --frame")
+    report = commands.add_parser("report", help="Write a bounded Markdown or JSON issue summary to stdout")
+    report.add_argument("path", help="Turn Signal v1 trace, or - for stdin")
+    report.add_argument("--format", choices=("markdown", "json"), default="markdown",
+                        help="Summary format (default: markdown). JSON is not a replay file.")
+    report.add_argument("--lang", choices=("en", "zh"), default="en",
+                        help="Language for labels and advice (default: en)")
+    for cmd in (html, report):
+        cmd.add_argument("--frame", type=int, help="Select zero-based frame B (default: final)")
+        cmd.add_argument("--compare", type=int, help="Pin frame A for comparison with --frame")
     return p
 
 
@@ -60,6 +74,11 @@ def _file_command(args):
         if len(raw) > LIMIT:
             raise ValueError
         data = parse_json(raw)
+        if args.command == "report":
+            report = build_report(data, frame=args.frame, compare=args.compare, lang=args.lang)
+            if args.format == "markdown":
+                return markdown(report) + "\n"
+            return json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n"
         if args.command == "html":
             position = None
             if args.frame is not None or args.compare is not None:
@@ -76,9 +95,11 @@ def _file_command(args):
 
 
 def main(argv=None):
-    args = parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    cli = parser(_ReportParser) if argv and argv[0] == "report" else parser()
+    args = cli.parse_args(argv)
     try:
-        if args.command == "html":
+        if args.command in ("html", "report"):
             sys.stdout.buffer.write(_file_command(args).encode("utf-8"))
             return 0
         if args.command in ("convert", "replay"):
@@ -109,6 +130,7 @@ def main(argv=None):
         errors = {"check": "Local Codex data unavailable. Verify CODEX_HOME or try demo.",
                   "convert": "No usable Codex JSONL. Check the input format and line sizes.",
                   "html": "Invalid trace or position. Use a v1 JSON file with valid frame numbers.",
+                  "report": "Unable to create report. Check the v1 trace and zero-based frame indices.",
                   "replay": "Invalid trace or frame. Use a Turn Signal v1 JSON file."}
         print(errors.get(args.command, "Unable to start. Check the local port."), file=sys.stderr)
         return 2

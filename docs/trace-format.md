@@ -1,6 +1,6 @@
 # Turn Signal trace v1
 
-[Home](../README.md) · [Incidents](incidents.md) · [Reference validator](../turnsignal/trace.py)
+[Home](../README.md) · [Incidents](incidents.md) · [Reference validator](../turnsignal/trace.py) · [Privacy](../SECURITY.md)
 
 A trace is a JSON object. The viewer computes its judgment again from the events. It never trusts a precomputed state, an instruction, or executable code supplied in a JSON report.
 
@@ -14,7 +14,7 @@ A trace is a JSON object. The viewer computes its judgment again from the events
 }
 ```
 
-All five keys are required. Duplicate fields are rejected. The input file limit for JSON is 64 KiB. The API also limits the entire request, including its wrapper, to 64 KiB. The viewer serializes validated data without additional user fields.
+All five keys are required. Duplicate fields are rejected. Each JSON input file is limited to 64 KiB. The local API limits an entire request, including its wrapper, to 64 KiB. The browser can open up to twelve files together. It validates each trace separately and replaces the view only after the whole selection passes. Each trace keeps its own clock.
 
 | Field | Values |
 | --- | --- |
@@ -58,26 +58,65 @@ The log includes both endpoints. Counts measure new evidence after the earlier f
 
 A queue entry and a receipt of `new_turn` or `new_input` can coexist. They may refer to different messages.
 
+### Issue reports
+
+Run either command from the repository root to inspect the [retry trace](../turnsignal/examples/retry.json). Use `-` in place of the path to read one trace from standard input.
+
+```sh
+python -m turnsignal report turnsignal/examples/retry.json --compare 4 --frame 6
+python -m turnsignal report turnsignal/examples/retry.json --compare 4 --frame 6 --lang zh --format json
+```
+
+The first command writes Markdown. The second writes a `turn-signal-report/1` summary with Chinese labels and guidance. Both show one reconnect, one turn and zero inputs in nine seconds. Use the original `turn-signal/1` JSON for replay. The viewer rejects a summary as an input trace.
+
+| Report field | Interpretation |
+| --- | --- |
+| `selected`, `anchor`, `final` | B defaults to the final snapshot. A is null unless `--compare` supplies a frame. The advice describes B even when the final judgment differs. |
+| `interval` | Null without A. Otherwise the endpoints are ordered by index. `frames` is their distance. `seconds` is null on a step clock. |
+| `limits`, `interval.limited` | `limits` lists any `gap` or `tail` in the trace. For a comparison, a marker up to the later endpoint limits the counts. In a history trace a gap anywhere limits the entire window because the missing records may belong to an earlier interval. |
+| `event_count`, `evidence`, `abridged` | The count excludes the snapshot. The excerpt keeps at most 14 frame references, including the selection and both ends of the range. `abridged` flags skipped frames. Counts use all events in the interval. |
+
+The **Handoff summary** in the review queue groups pending checks by judgment and advice. It gives totals for the collection and the three review states. Sessions that need no review still contribute to the collection total. The summary omits individual timelines and file names.
+
 ## Desktop reader
 
-The experimental desktop adapter reads separate SQLite snapshots. A read-only URI, query-only connection, disabled trusted schema and short busy timeout limit the interaction. The upstream application may keep changing the databases, and SQLite may use local WAL coordination files. No cross-file atomicity is assumed.
+The experimental desktop adapter reads separate SQLite snapshots. A read-only URI, query-only connection, disabled trusted schema and short busy timeout limit the interaction. SQLite may use local WAL coordination files. The reader releases the catalog, queue and goal connections before opening history. A scan and a history lookup each try to acquire their history snapshot once. If an exclusive writer blocks that read, all affected sessions show missing history without repeating the same wait for each row. No cross-file atomicity is assumed.
 
 | Store | Data used |
 | --- | --- |
 | `state_5.sqlite` | Up to 24 recent non-archived top-level threads from the supported VS Code, CLI, Atlas and ChatGPT source tags, plus eligible marked or starred threads. Titles only on request. |
-| `thread_history_1.sqlite` | Latest turn by rollout ordinal, latest 48 item categories and timestamps, last user-input ordinal, terminal status and a selected error code. The five-minute view reads up to 64 input times and 64 turn starts per thread. |
+| `thread_history_1.sqlite` | Latest turn by rollout ordinal, latest 48 item categories and timestamps, latest input ordinal and time even outside that tail, terminal status and a selected error code. Each five-minute window retains up to 64 input times and 64 turn starts per thread. |
 | `queue_1.sqlite` and `.codex-global-state.sqlite` | Queue presence and contradictory sending/pause flags when available. Mirrored counts use the larger observed count. Older JSON-only layouts are not parsed. |
 | `goals_1.sqlite` | Presence of an active goal |
 
-Marks and stars live in the local server process and are shared by tabs opened against that same server. Before a mark the times are recorded event times. Later changes are timestamped when a scan detects them. Multiple changes in one sample may collapse into one category. Resuming after a pause does not reconstruct missed events. A session that is archived or disappears leaves both lists. A star by itself has no checkpoint semantics.
+### Checkpoints and changes
 
-**Find a send** reads the listed sessions from one history transaction, using the same capture second for each. It does not synchronize the other SQLite files. Each trace starts with `[0, "window"]` and ends at second 300. The viewer groups inputs and turn starts into ten 30-second intervals. An event on an interval boundary belongs to the interval on its right. The last interval also includes second 300. A `gap` flags incomplete evidence for that session. Valid timestamps from the other table remain visible if one query fails.
+Marks and stars live in the local server process and are shared by tabs connected to it. A star keeps an eligible session in view. A mark starts observing changes against the current baseline. An archived or removed session leaves both lists on a successful scan.
 
-The interval narrows the results and positions the replay. It leaves the underlying five-minute trace intact. The local capture time, temporary session number, title, star and change list are outside the trace format. An export always contains a single trace.
+Before a mark, the timeline uses the recorded event times. Later changes use the time the viewer first observed them. If a newly visible input or turn has a recorded time strictly before the mark, the checkpoint gets a `gap`. A record within the same second can still appear as new. A late tool event from before the mark cannot reset the silence clock.
 
-Use `python -m turnsignal check` to distinguish a supported set of records from unavailable data. Exit 0 means no missing sources on sampled rows. An empty list does not validate the schemas. Exit 1 means some sources are missing. Exit 2 indicates an unreadable catalog or invalid command. If sources are missing, check the data directory and whether Codex has finished starting. Do not edit or delete database files to troubleshoot the reader. Try `demo` or the file converter instead.
+An end time earlier than the start or latest observed item makes the turn history incomplete. Losing history or revising a closed turn can invalidate a checkpoint. Once a checkpoint has a gap, the viewer cannot reconstruct the missing observations. Clear the mark and start a fresh check before another send.
+
+Several changes between scans can collapse into one observation. The server uses temporary change counters to distinguish a new turn or another input even if the visible status stays the same. These counters, the review queue and the tab's unread list stay outside the trace. No counter identifies the message that caused a turn.
+
+### Five-minute windows
+
+In Live, **Find a send** lets you inspect the hour ending at the first capture second `T`. The browser requests one page at a time. Each page reads all listed sessions in one history transaction. Different pages can reflect later database writes. The seven simulated examples have a single shared five-minute view.
+
+| Page | Times included |
+| --- | --- |
+| 0, latest | `T − 300` through `T`, including both seconds |
+| 1 through 11 | For page `p`, the end is `E = T − 300 × p`. Include `E − 300` and exclude `E`. |
+
+An event exactly five minutes before capture belongs only to page 0. The reader applies the time bounds before taking the latest 64 records of each type. It uses rollout ordinals to merge inputs and turns recorded in the same second. Missing or ambiguous ordering, malformed times and excess rows can produce a `gap`. If one query fails, valid observations from the other table remain visible.
+
+The tab caches visited pages for this search. A new page request carries the page number and original capture second. The server rejects an anchor more than 300 seconds old. The browser also checks that the session keys still match the first page. A failed lookup leaves the displayed page intact. Choose **Start from now** to refresh the catalog and anchor.
+
+Each session on a page remains a 300-second v1 history trace. The ten 30-second intervals include their left endpoint. Only the latest page counts inputs and turn starts at second 300 in its last interval. Selecting an interval filters the results and positions the replay. JSON or HTML export keeps the selected session's entire five-minute trace. The local clock, page number and other sessions stay out of that export.
 
 ### Reader diagnostics
+
+Use `python -m turnsignal check` to distinguish a supported set of records from unavailable data. Exit 0 means no missing sources on sampled rows. An empty list does not validate the schemas. Exit 1 means some sources are missing. Exit 2 indicates an unreadable catalog or invalid command. If sources are missing, check the data directory and whether Codex has finished starting. Do not edit or delete database files to troubleshoot the reader. Try `demo` or the file converter instead.
 
 `python -m turnsignal check --details` checks each source even when the session list is empty. In Live use **Check data sources**. Neither check advances a checkpoint.
 
@@ -111,5 +150,7 @@ A synthetic notification capture with an added clock might contain
 ```
 
 The final frame still shows `approval`. These events describe the thread environment. They cannot establish the health of an unrelated WebSocket or the model provider. The viewer does not infer a network outage from inactivity.
+
+The converter checks supplied rollout and app-server turn IDs. A late completion tied to the previous turn cannot end the next turn, even when the new start lacks an ID. Late work alone cannot reopen a finished turn. Between rollout turns, the converter holds input timestamps until a compatible start appears. If the next recognized event conflicts or the file ends first, the trace flags a gap and omits the unconfirmed inputs.
 
 Unknown inner event types can be ignored. Unrecognized outer JSONL records, time regressions, conflicting turn references and truncation can mark a gap. The converter keeps a bounded tail, including the gap when necessary. Invalid JSON, overly long lines and mixed sessions fail without echoing the input.

@@ -5,7 +5,7 @@ import threading
 import unittest
 
 from turnsignal.monitor import Monitor
-from turnsignal.server import local_server
+from turnsignal.server import ASSETS, local_server
 
 
 class ServerTests(unittest.TestCase):
@@ -45,10 +45,11 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"private", body)
 
     def test_local_assets_are_present_and_self_contained(self):
-        for path in ("/", "/signal.svg", "/app.js", "/overview.js", "/graph.js", "/i18n.js",
-                     "/review.js", "/commands.js", "/local.js", "/tools.css", "/style.css"):
+        self.assertTrue({"/", "/desk.js", "/desk.css", "/library.js"}.issubset(ASSETS))
+        for path, (_, content_type) in ASSETS.items():
             status, headers, body = self.request("GET", path, None)
             self.assertEqual(status, 200, path)
+            self.assertEqual(headers.get_content_type(), content_type)
             self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
             self.assertNotIn(b"https://", body)
             self.assertGreater(len(body), 200)

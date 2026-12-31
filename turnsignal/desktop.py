@@ -27,6 +27,8 @@ class Sample:
     goal: bool | None = None
     missing: list = field(default_factory=list)
     events: list = field(default_factory=list)
+    # Recorded second of input_seq, even when it has left the display tail.
+    input_at: int | None = None
 
     def report(self):
         return trace(self.events, now=self.now, source="desktop")
@@ -40,6 +42,17 @@ def _connect(stack, path):
     db.execute("PRAGMA trusted_schema = OFF")
     db.execute("BEGIN")
     return db
+
+
+def _open_history(stack, home):
+    try:
+        db = _connect(stack, home / "thread_history_1.sqlite")
+        # BEGIN is deferred. Acquire the read snapshot once, before iterating
+        # sessions, so an exclusive writer costs one busy wait per transaction.
+        db.execute("PRAGMA schema_version").fetchone()
+        return db
+    except READ_ERRORS:
+        return None
 
 
 def _read_turn(db, row):
@@ -63,14 +76,15 @@ def _read_turn(db, row):
     if row.windowed:
         row.events.append((start, "tail"))
         latest = db.execute("""
-            SELECT rollout_ordinal FROM thread_items
+            SELECT rollout_ordinal, created_at_ms FROM thread_items
             WHERE thread_id=? AND item_type='userMessage' AND turn_id=?
             ORDER BY rollout_ordinal DESC LIMIT 1
         """, (row.thread, row.turn)).fetchone()
         if latest:
-            row.input_seq = latest[0]
-            if type(row.input_seq) is not int:
+            row.input_seq, created = latest
+            if type(row.input_seq) is not int or type(created) is not int:
                 raise ValueError("Malformed input order")
+            row.input_at = created // 1000
     for ordinal, typ, created, completed in reversed(items[:48]):
         if type(ordinal) is not int or type(created) is not int:
             raise ValueError("Malformed item")
@@ -80,14 +94,22 @@ def _read_turn(db, row):
                 "fileChange": "edit"}.get(typ, "activity")
         if kind == "input":
             row.input_seq = ordinal
+            row.input_at = created // 1000
         row.events.append((created // 1000, kind))
         if kind == "tool" and completed is not None:
+            if type(completed) is not int or completed < created:
+                raise ValueError("Invalid tool completion time")
             row.events.append((completed // 1000, "tool_end"))
     row.events.sort(key=lambda e: e[0])
     if status == "inProgress" and end is None:
         return
     final = {"completed": "end", "interrupted": "interrupted",
              "failed": "error"}.get(status, "gap")
+    # A missing or contradictory timestamp must not invent an ending at
+    # the time of the last event. Preserve the earlier, independent evidence.
+    if final == "gap" or type(end) is not int or end < row.events[-1][0]:
+        row.missing.append("history")
+        return
     if final == "error":
         # Only fetch an enum. Do not copy raw errors into memory or reports.
         code, = db.execute("""
@@ -97,15 +119,15 @@ def _read_turn(db, row):
         """, (row.thread, row.turn)).fetchone()
         if code in ("usageLimitExceeded", "rateLimitReached"):
             final = "quota"
-    if final == "gap" or end is None:
-        row.missing.append("history")
-    row.events.append((max(row.events[-1][0], end or row.events[-1][0]), final))
+    row.events.append((end, final))
 
 
 def _checked_turn(db, row):
     if db is None:
         raise ValueError
     _read_turn(db, row)
+    if row.input_at is not None and not row.now - MAX_SECONDS <= row.input_at <= row.now:
+        raise ValueError
     if any(type(t) is not int or not row.now - MAX_SECONDS <= t <= row.now
            for t, _ in row.events):
         raise ValueError
@@ -172,27 +194,31 @@ def scan(home, *, now=None, limit=DEFAULT_LIMIT, names=False, pinned=()):
     with ExitStack() as stack:
         state = _connect(stack, home / "state_5.sqlite")
         rows = _catalog(state, now, names, limit, pinned)
-        try:
-            history = _connect(stack, home / "thread_history_1.sqlite")
-        except READ_ERRORS:
-            history = None
-        try:
+    if not rows:
+        return rows
+    # Release each independent store before waiting on another writer.
+    try:
+        with ExitStack() as stack:
             queues, conflicts = _queues(stack, home)
-        except READ_ERRORS:
-            queues = None
-        try:
+    except READ_ERRORS:
+        queues = None
+    try:
+        with ExitStack() as stack:
             db = _connect(stack, home / "goals_1.sqlite")
             goals = {tid for tid, in db.execute(
                 "SELECT thread_id FROM thread_goals WHERE status='active'")}
-        except READ_ERRORS:
-            goals = None
+    except READ_ERRORS:
+        goals = None
 
+    with ExitStack() as stack:
+        history = _open_history(stack, home)
         for row in rows:
             try:
                 _checked_turn(history, row)
             except READ_ERRORS:
                 row.events.clear()
-                row.missing.append("history")
+                if "history" not in row.missing:
+                    row.missing.append("history")
             if queues is None:
                 row.missing.append("queue")
             else:
@@ -213,54 +239,68 @@ def scan(home, *, now=None, limit=DEFAULT_LIMIT, names=False, pinned=()):
         return rows
 
 
-def _window(db, thread, now):
+def _window(db, thread, now, *, historical=False):
     start = now - 300
-    events = [(start, "window")]
+    indexed, positions = [], set()
     # Read the two projections independently. One may still be available if
     # a desktop update changes the other. Neither failure proves zero activity.
     sources = (
-        ("turn", 1, """
-            SELECT started_at FROM thread_turns
-            WHERE thread_id = ? AND started_at >= ?
-            ORDER BY rollout_ordinal DESC LIMIT 65
-        """),
-        ("input", 1000, """
-            SELECT created_at_ms FROM thread_items
-            WHERE thread_id = ? AND item_type = 'userMessage' AND created_at_ms >= ?
-            ORDER BY rollout_ordinal DESC LIMIT 65
-        """),
+        ("turn", 1, "started_at", "thread_turns", ""),
+        ("input", 1000, "created_at_ms", "thread_items", "AND item_type='userMessage'"),
     )
     partial = db is None
-    for kind, scale, query in sources:
+    for kind, scale, column, table, filter_sql in sources:
         if db is None:
             break
+        # Only fixed schema names enter the query. In earlier windows a row
+        # at the right boundary belongs to the next window, before LIMIT.
+        source = f"FROM {table} WHERE thread_id = ? {filter_sql}"
+        bounds = f"{column} >= ?"
+        parameters = [thread, start * scale]
+        if historical:
+            bounds += f" AND ({column} < ? OR typeof({column}) <> 'integer')"
+            parameters.append(now * scale)
+        query = f"""SELECT {column}, rollout_ordinal {source} AND {bounds}
+                    ORDER BY rollout_ordinal DESC LIMIT 65"""
         try:
-            records = db.execute(query, (thread, start * scale)).fetchall()
+            records = db.execute(query, parameters).fetchall()
+            # Do not put an OR across the lower bound: the reader can seek
+            # into a timestamp index even on a thread with a long history.
+            if not partial:
+                missing = f"SELECT 1 {source} AND {column} IS NULL LIMIT 1"
+                partial = db.execute(missing, (thread,)).fetchone() is not None
         except READ_ERRORS:
             partial = True
             continue
         partial |= len(records) > 64
-        for stamp, in records[:64]:
-            if type(stamp) is int and start <= stamp // scale <= now:
-                events.append((stamp // scale, kind))
-            else:
+        for stamp, ordinal in records[:64]:
+            if type(stamp) is not int or not start <= stamp // scale <= now:
                 partial = True
+                continue
+            # Keep counts when order is missing, but flag ambiguous frames.
+            if type(ordinal) is not int or ordinal < 0:
+                ordinal, partial = -1, True
+            position = (stamp // scale, ordinal)
+            partial |= position in positions
+            positions.add(position)
+            indexed.append((*position, kind))
+    # Seconds alone cannot order an input against another turn in that
+    # same second. Rollout ordinals are local to this thread.
+    indexed.sort(key=lambda item: item[:2])
+    events = [(start, "window")]
+    events.extend((stamp, kind) for stamp, _, kind in indexed)
     if partial:
         events.append((now, "gap"))
-    events.sort(key=lambda e: e[0])
     return trace(events, now=now, source="history")
 
 
-def recent_many(home, threads, *, now):
+def recent_many(home, threads, *, now, historical=False):
     """Use one read transaction and a single clock for all candidate sessions."""
     if not threads:
         return {}
     with ExitStack() as stack:
-        try:
-            db = _connect(stack, home / "thread_history_1.sqlite")
-        except READ_ERRORS:
-            db = None
-        return {thread: _window(db, thread, now) for thread in threads}
+        db = _open_history(stack, home)
+        return {thread: _window(db, thread, now, historical=historical) for thread in threads}
 
 
 def recent(home, thread, *, now=None):

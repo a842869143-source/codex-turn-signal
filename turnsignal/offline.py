@@ -10,8 +10,9 @@ from .trace import replay
 
 _EXAMPLES = object()
 WEB = Path(__file__).parent / "web"
-SCRIPTS = ("i18n.js", "local.js", "graph.js", "overview.js", "review.js", "commands.js", "app.js")
-STYLES = ("style.css", "tools.css")
+SCRIPTS = ("i18n.js", "local.js", "graph.js", "overview.js", "review.js", "commands.js",
+           "desk.js", "library.js", "app.js")
+STYLES = ("style.css", "tools.css", "desk.css")
 
 
 def _bundle(data):

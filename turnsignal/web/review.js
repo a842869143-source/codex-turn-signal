@@ -66,7 +66,8 @@ function selectionData() {
     turns+(lang?" 个新回合":turns===1?" turn":" turns")
   ];
   if (reconnects) activity.push(reconnects+(lang?" 次重连":reconnects===1?" reconnect":" reconnects"));
-  const limited = frames.slice(0,hi+1).some(f=>f.kind==="gap" || f.kind==="tail") ||
+  // A history gap describes the whole capture, including ambiguous ties.
+  const limited = (trace.source==="history" ? frames : frames.slice(0,hi+1)).some(f=>f.kind==="gap" || f.kind==="tail") ||
     !!row()?.missing?.length;
   const stats = distance ? activity.join(" · ") : text("moveB");
   return {lo,hi,span,stats,limited};

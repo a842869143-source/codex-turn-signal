@@ -4,6 +4,7 @@ const offline = typeof bundled !== "undefined";
 const writeOffline = offline && globalThis.crypto?.subtle ?
   offlineWriter(document.currentScript.textContent,document.querySelector("style").textContent,viewerShell) : null;
 const paths = {
+  checklist:"M3 6l1.6 1.6L8 4m-5 9 1.6 1.6L8 11m-5 9 1.6 1.6L8 18M12 6h9m-9 7h9m-9 7h9",
   compare:"M6 6v12m12-12v12M3 5h6v4H3zM15 15h6v4h-6zM10 12h4",
   swap:"M3 8h17l-4-4M21 16H4l4 4",
   focus:"M8 4H4v16h4M16 4h4v16h-4M9 12h6",
@@ -107,13 +108,14 @@ let previousLive, pending, onlyKey = false;
 let retryRead, needsSelection = false, restoreBoard = false;
 function returnKey() {
   if (finder) return "backFind";
+  if (isBatch()) return "batchClose";
   if (offline && bundled.mode==="replay") return "backReport";
   return demoOnly ? "backExamples" : "returnLive";
 }
 let filter = "all", cursor = 0, playing = null, toastTimer = 0;
-function toast(key) {
+function toast(key,n=0) {
   clearTimeout(toastTimer);
-  $("toast").textContent = text(key);
+  $("toast").textContent = text(key).replace("{n}",n);
   $("toast").hidden = false;
   toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3800);
 }
@@ -134,9 +136,10 @@ function stateIcon(state) {
   return "alert";
 }
 function title(r,context=view) {
+  if (context.mode==="batch") return text("batchTrace")+" "+r.key+" · "+r.source;
   if (context.mode==="examples") return text("ex_"+r.key);
-  if (context.mode!=="live") return text(context.detail.trace.source === "history" ? "reviewTitle" : "importTitle");
-  return r.title || text("thread")+" "+r.key;
+  if (context.mode!=="live") return text(context.detail.trace.source === "history" ? "olderWindow" : "importTitle");
+  return (showNames && r.title) || text("thread")+" "+r.key;
 }
 function uncertain(f) {
   return f.receipt === "unconfirmed" && !["conflict","incomplete","approval","question"].includes(f.state);
@@ -225,17 +228,17 @@ function renderRail() {
   $("examples").hidden = offline && !isDemo();
   document.querySelector(".modes").hidden = offline || demoOnly;
   document.querySelector(".modes").setAttribute("aria-label",text("source"));
-  $("library").replaceChildren(text(live ? "sessions" : isDemo() ? "scenarios" : "imports"),
+  $("library").replaceChildren(text(live ? "sessions" : isDemo() ? "scenarios" : isBatch() ? "batchTitle" : "imports"),
                              el("small","count",view.rows.length));
   $("names").hidden = !live;
   label($("names"),null,showNames ? "hide" : "eye");
   hint($("names"),showNames ? "hide" : "names");
-  $("search").placeholder = text(live ? "filter" : "searchDemo");
+  $("search").placeholder = text(live ? "filter" : isBatch()?"batchSearch":"searchDemo");
   $("search").setAttribute("aria-label",$("search").placeholder);
-  $("search").parentElement.hidden = !live && !isDemo();
+  $("search").parentElement.hidden = !isLibrary();
   $("filters").replaceChildren();
   if (live) {
-    for (const key of ["all","attention","marked"]) {
+    for (const key of ["all","attention","unreadRows","marked"]) {
       const n = button("flat",key,null,() => {filter=key;renderRail();});
       n.setAttribute("aria-pressed", key === filter);
       $("filters").append(n);
@@ -250,12 +253,13 @@ function renderRail() {
   for (const r of rows) {
     const f = r.final;
     if (filter === "attention" && !isReview(r)) continue;
+    if (filter === "unreadRows" && !unreadFor(r)) continue;
     if (filter === "marked" && !r.marked) continue;
     const status = statusKey(f);
     if (!(title(r)+" "+text(status)).toLowerCase().includes(q)) continue;
     const n = button("thread",null,null,() => {
       closeRail();
-      if (live || isDemo()) openSession(r.key);
+      if (isLibrary()) openSession(r.key);
       else jump(last());
     });
     n.dataset.key = r.key;
@@ -266,10 +270,11 @@ function renderRail() {
     const name = el("strong","",title(r));
     name.title = title(r);
     const meta = el("div","thread-meta");
-    const stamp = live ? localTime(r.updated) : (view.mode === "examples" ? duration(f.t) : "");
+    const stamp = live ? localTime(r.updated) : isLibrary() ? rowTime(r,f.t) : "";
     meta.append(el("i","status-dot "+tone(f)),el("span","",text(status)),el("time","",stamp));
     copy.append(name,meta);
     n.append(glyph,copy);
+    if (unreadFor(r)) n.append(unreadBadge(r));
     if (r.marked) n.append(icon("pin"));
     if (followed(r)) n.append(icon("star"));
     items.push(n);
@@ -298,6 +303,7 @@ function render() {
   renderRail();
   if (!view.detail) onBoard = false;
   overviewChrome();
+  renderDesk();
   $("empty").hidden = !!view.detail;
   $("detail").hidden = onBoard || !view.detail;
   $("save").hidden = onBoard || !view.detail;
@@ -315,9 +321,9 @@ function render() {
   }
   const r = row();
   const localReview = !isLive() && r.key === "recent";
-  const origin = isLive() ? "actual" : isDemo() ? "sim" : localReview ? "reviewMode" : "imported";
+  const origin = isLive() ? "actual" : isDemo() ? "sim" : localReview ? "reviewMode" : isBatch() ? "batchTitle" : "imported";
   $("recent").hidden = !isLive();
-  $("returnLive").hidden = !finder && (isDemo() || isLive() || (offline && bundled.mode==="replay" && !view.imported));
+  $("returnLive").hidden = !finder && (isLibrary() || (offline && bundled.mode==="replay" && !view.imported));
   label($("returnLive"),returnKey(),finder || offline ? "back" : demoOnly ? "stack" : "radio");
   label($("source"),origin,isLive() ? "radio" : isDemo() ? "stack" : "file");
   if (localReview) $("source").append(el("span","",localTime(r.captured)));
@@ -404,7 +410,7 @@ function renderFrame() {
     if (key === "checkpoint" && f.receipt !== "none") val.classList.add(tone(f));
     $("facts").append(term,val);
   }
-  const context = review ? (r.captured ? "localReviewNote" : finder?"previewWindow":"reviewNote") : trace.source === "example" ?
+  const context = review ? (r.captured ? finder?.window.page ? "earlierNote" : "localReviewNote" : finder?"previewWindow":"reviewNote") : trace.source === "example" ?
     "sampleHint" : isLive() && !r.marked ? "markHint" : "dataTerms";
   const tail = trace.events.some(e=>e[1]==="tail");
   const limits = isLive() && !r.marked ? " "+text("dataTerms") : "";
@@ -514,17 +520,33 @@ function connectionLost(request,screen) {
   $("connection").hidden = false;
   $("mark").disabled = $("star").disabled = true;
   $("recent").disabled = $("findSend").disabled = true;
-  if (onBoard && view) overviewChrome();
+  if (onBoard && view) {
+    overviewChrome();
+    renderDesk();
+  }
 }
 async function load(changes={}, auto=false) {
   if (busy) {
-    if (!auto && !["mark","clear","follow","unfollow"].includes(changes.op)) pending = changes;
+    if (!auto && !["mark","clear","follow","unfollow"].includes(changes.op)) pending = {changes,from:view?.mode};
     else if (!auto) toast("actionError");
     return;
   }
-  if (view?.mode === "replay" && !changes.mode && !changes.localDetail) return;
-  const {screen,at,study,localDetail,...fields} = changes;
+  if (view?.mode === "replay" && !changes.mode && !changes.localDetail && !changes.localBatch) return;
+  const {screen,at,study,localDetail,localBatch,...fields} = changes;
   const version=namesVersion;
+  const refreshing=screen==="find" && finder;
+  const originalVisit=refreshing?.visit;
+  const failed=()=>{
+    // The snapshot can still be browsed locally. A retry in its cached
+    // detail would target the wrong mode. Keep it with the range picker.
+    if (refreshing) refreshing.error="pageError";
+    else connectionLost(request,screen);
+  };
+  const stale=()=>refreshing && (refreshing!==finder || !onBoard || originalVisit!==refreshing.visit);
+  if (refreshing) {
+    refreshing.loading=true;
+    historyNavigation();
+  }
   const request = {op:"load",names:showNames,...fields};
   if (!request.mode && view && request.op !== "replay") request.mode = view.mode;
   if (request.selected === undefined && request.mode === view?.mode)
@@ -542,6 +564,12 @@ async function load(changes={}, auto=false) {
     if (localDetail) {
       data = {mode:"replay",selected:"import",detail:localDetail,imported:true,
         rows:[{key:"import",final:localDetail.frames.at(-1),events:localDetail.trace.events}]};
+    } else if (localBatch || (request.mode==="batch" && isBatch())) {
+      if (localBatch) {
+        dropChecks("batch");
+        starredBatch.clear();
+      }
+      data=batchView(localBatch || view.details,localBatch ? null : request.selected);
     } else if (offline) {
       const selected = bundled.details[request.selected] ? request.selected : bundled.rows[0].key;
       data = {mode:bundled.mode, rows:bundled.rows.map(r=>({...r,events:bundled.details[r.key].trace.events})),
@@ -549,26 +577,39 @@ async function load(changes={}, auto=false) {
       if (screen==="find") data.window=bundled.window;
     } else {
       const response = await submit("/api", request);
+      if (stale()) return;
       if (response.status>=500) {
-        connectionLost(request,screen);
+        failed();
         return;
       }
       if (!response.ok) {
-        toast(screen==="find" ? "failedFind" : "actionError");
+        if (refreshing) failed();
+        else toast(screen==="find" ? "failedFind" : "actionError");
         return;
       }
       data = await response.json();
+      if (stale()) return;
     }
     if (auto && (paused || playing || finder || anchor!==null || $("dialog").open ||
         cursor !== (view?.detail ? last() : 0))) return;
     $("connection").hidden = true;
     retryRead = undefined;
-    const modeChanged = data.mode !== view?.mode;
+    const modeChanged = data.mode !== view?.mode || !!localBatch || !!localDetail;
+    if (modeChanged || changes.mode || screen) {
+      if ($("dialog").open) $("dialog").close();
+      $("modalBody").replaceChildren();
+    }
+    if (modeChanged || changes.mode || screen==="find") desk=null;
+    if (modeChanged && isBatch() && !localBatch) {
+      dropChecks("batch");
+      starredBatch.clear();
+    }
     const wasBoard = onBoard;
+    let moved=false;
     const fromFinder = !!finder;
     // A response from before a user hid titles may still be in flight.
     if (data.mode==="live") {
-      if (!showNames) for (const r of data.rows) r.title="";
+      if (modeChanged || !showNames) for (const r of data.rows) r.title="";
       else if (version!==namesVersion) {
         const current=new Map(view.rows.map(r=>[r.key,r.title]));
         for (const r of data.rows) r.title=current.get(r.key) || "";
@@ -578,11 +619,12 @@ async function load(changes={}, auto=false) {
     finder = null;
     if (modeChanged || changes.mode || screen==="find") resetBoard();
     if (screen==="find" && data.window && data.rows.length) {
-      finder={window:data.window,parent:data,slot:null};
+      finder={window:data.window,parent:data,slot:null,visit:0,pages:new Map([[0,data.window]])};
       delete data.window;
       scope="matched";
       onBoard=true;
-    } else if (screen==="detail" || data.mode==="replay") onBoard=false;
+    } else if (localBatch) onBoard=true;
+    else if (screen==="detail" || data.mode==="replay") onBoard=false;
     else if (modeChanged || changes.mode) onBoard=!changes.selected && data.rows.length>1;
     if (data.mode==="live") {
       // A transient outage is not evidence that the previous choice left.
@@ -590,16 +632,20 @@ async function load(changes={}, auto=false) {
         restoreBoard = restoreBoard || wasBoard;
         if (request.selected) previousLive=request.selected;
       } else {
-        if (data.problem==="moved" || (request.selected && data.selected!==request.selected))
-          needsSelection=true;
-        else if (screen==="detail" && request.selected) needsSelection=false;
+        const lostPreview=desk?.selected && !data.rows.some(r=>r.key===desk.selected);
+        if (data.problem==="moved" || (request.selected && data.selected!==request.selected) || lostPreview) {
+          // A disappearing row must never move a pending check to its neighbour.
+          moved=needsSelection=true;
+          desk=null;
+          resetBoard();
+        } else if (screen==="detail" && request.selected) needsSelection=false;
         const firstChoices=isLive() && !view.detail && !request.selected && data.rows.length>1;
         if (firstChoices || needsSelection || (restoreBoard && screen!=="detail")) onBoard=true;
         restoreBoard=false;
         previousLive=needsSelection ? undefined : data.selected;
       }
     }
-    if (screen==="detail" && request.selected && !onBoard) {
+    if (screen==="detail" && request.selected && !onBoard && data.detail && data.selected===request.selected) {
       changesLog.forEach(c=>{if(data.mode==="live" && c.key===request.selected) c.seen=true;});
     }
     if (modeChanged) {
@@ -609,14 +655,14 @@ async function load(changes={}, auto=false) {
       namesVersion++;
       showNames = false;
       paused = false;
-      if (!$("dialog").open) $("modalBody").replaceChildren();
     }
     const changed = modeChanged || data.selected !== view?.selected || wasBoard !== onBoard || fromFinder;
     view = data;
     cursor = view.detail ? last() : 0;
-    if (offline && !localDetail && !finder && bundled.position) {
+    if (offline && !localDetail && !finder && data.mode==="replay" && bundled.position) {
       cursor=bundled.position[0];
     }
+    if (screen==="detail" && desk && data.selected===request.selected) desk.selected=data.selected;
     if (at && data.selected === request.selected && view.detail) {
       const match=view.detail.frames[at.i];
       if (match?.kind===at.kind && match.t===at.t) cursor=at.i;
@@ -624,7 +670,7 @@ async function load(changes={}, auto=false) {
     if (changed || localDetail || changes.mode || screen==="detail" || screen==="find") {
       resetInspection();
       if (study && data.mode==="examples" && data.selected==="retry") studyRetry();
-      if (offline && !localDetail && bundled.position?.length===2) {
+      if (offline && !localDetail && data.mode==="replay" && bundled.position?.length===2) {
         anchor=bundled.position[1];
         rangeFocused=true;
       }
@@ -634,8 +680,10 @@ async function load(changes={}, auto=false) {
       $("ledger").scrollTop = 0;
     }
     render();
-    if (screen==="detail" && wasBoard && !onBoard) $("overview").focus({preventScroll:true});
+    if (moved && !$("movedNotice").hidden) $("movedNotice").focus();
+    if (screen==="detail" && wasBoard && !onBoard && view.detail) $("overview").focus({preventScroll:true});
     if (screen==="find" && finder) $("boardTitle").focus({preventScroll:true});
+    if (localBatch) $("boardTitle").focus({preventScroll:true});
     if (["follow","unfollow"].includes(request.op)) {
       const starred=request.op==="follow";
       const confirmed = row()?.key === request.selected && row()?.followed===starred;
@@ -647,10 +695,14 @@ async function load(changes={}, auto=false) {
       toast(confirmed ? (marked ? "markOK" : "cleared") : "actionError");
     }
   } catch (err) {
-    connectionLost(request,screen);
+    if (!stale()) failed();
     if (!(err instanceof TypeError || err.name === "TimeoutError")) throw err;
   } finally {
     busy = false;
+    if (refreshing && refreshing===finder) {
+      refreshing.loading=false;
+      if (onBoard) historyNavigation();
+    }
     if (screen==="find") {
       label($("findSend"),"findSend","clockback");
       $("findSend").disabled=!$("connection").hidden;
@@ -658,7 +710,10 @@ async function load(changes={}, auto=false) {
     if (pending) {
       const next = pending;
       pending = null;
-      load(next);
+      // A row number belongs to its source. Never turn a delayed click
+      // in a local collection into a request for a live session.
+      const cmd=next.changes;
+      if (next.from===view?.mode || cmd.mode || cmd.localDetail || cmd.localBatch) load(cmd);
     }
   }
 }
@@ -681,6 +736,21 @@ function saveFile(blob, name) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   $("dialog").close();
 }
+function copyButton(markdown,body,key) {
+  return button("", key, "copy", async () => {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      $("dialog").close();
+      toast("copied");
+    } catch {
+      const n = el("textarea");
+      n.readOnly = true;
+      n.value = markdown;
+      body.append(el("p","",text("copyFailed")),n);
+      n.select();
+    }
+  });
+}
 function exportTrace() {
   const {trace} = view.detail;
   const report = JSON.stringify(trace,null,2);
@@ -693,19 +763,7 @@ function exportTrace() {
   const preview = el("details");
   preview.append(el("summary","",text("preview")),el("pre","",report));
   const actions = el("div","actions");
-  actions.append(button("", "summary", "copy", async () => {
-    try {
-      await navigator.clipboard.writeText(markdown);
-      $("dialog").close();
-      toast("copied");
-    } catch {
-      const n = el("textarea");
-      n.readOnly = true;
-      n.value = markdown;
-      body.append(el("p","",text("copyFailed")),n);
-      n.select();
-    }
-  }));
+  actions.append(copyButton(markdown,body,"summary"));
   actions.append(button("","saveMarkdown","file",()=>
     saveFile(new Blob([markdown+"\n"],{type:"text/markdown;charset=utf-8"}),"observation.turnsignal.md")
   ));
@@ -733,17 +791,6 @@ function exportTrace() {
     saveFile(new Blob([report+"\n"], {type:"application/json"}),"observation.turnsignal.json")
   ));
   body.append(summary,preview,actions);
-}
-async function importFile(file) {
-  if (!file) return;
-  try {
-    if (file.size > 65536) throw new Error();
-    const localDetail = readLocalTrace(await file.text());
-    closeRail();
-    await load({op:"replay",localDetail});
-  } catch {
-    toast("import-error");
-  }
 }
 function setRail(open, moveFocus=true) {
   const mobile = drawer.matches;
@@ -796,8 +843,6 @@ $("speed").onclick = () => {
 
 
 $("live").onclick = () => load({mode:"live"});
-$("returnLive").onclick = () => finder ? toggleBoard() :
-  offline ? load({mode:bundled.mode}) : demoOnly ? load({mode:"examples"}) : load({mode:"live",selected:previousLive});
 $("overview").onclick = toggleBoard;
 $("findSend").onclick = startFind;
 $("exitFind").onclick = exitFind;
@@ -819,7 +864,6 @@ $("latest").onclick = () => jump(last());
 $("scrub").oninput = e => jump(Number(e.target.value));
 $("play").onclick = play;
 $("open").onclick = () => $("file").click();
-$("file").onchange = e => { importFile(e.target.files[0]); e.target.value=""; };
 $("save").onclick = exportTrace;
 $("close").onclick = () => $("dialog").close();
 $("dialog").onclose = () => { if (!$("dialog").open) $("modalBody").replaceChildren(); };
@@ -829,13 +873,16 @@ $("help").onclick = () => {
     demoOnly ? ["help2","stepPlayback","help4"] : ["help5","help1","help2","help3","stepPlayback"];
   if (isLive()) paragraphs.unshift("signalsHelp");
   if (isLive() || isDemo()) paragraphs.unshift("findHelp");
-  paragraphs.push("comparisonHelp","keyHelp");
+  if (isLibrary()) paragraphs.unshift("deskHelp");
+  paragraphs.push("comparisonHelp","keyHelp","batchHelp");
   for (const k of paragraphs) body.append(el("p","",text(k)));
   const keys = el("dl","shortcuts");
   const bindings = [["keyStep","←","→"],["keyBounds","Home","End"],["keyPlay","Space"],["keyZoom","+","−","0"]];
   bindings.unshift(["quick","Ctrl / ⌘","K"]);
   bindings.push(["keyMoments","M"],["compare","C"]);
-  if (isDemo() || isLive()) bindings.push(["keyOverview","O"],["keyFindSend","F"],["keyFind","/"]);
+  if (isDemo() || isLive()) bindings.push(["keyFindSend","F"]);
+  if (isLibrary()) bindings.push(["keyOverview","O"],["keyFind","/"]);
+  if (isLibrary()) bindings.push(["deskTitle","I"],["changeCheck","J","K"],["checkKey","E"]);
   if (isLive()) bindings.push(["keyUnread","U"]);
   body.append(el("h3","",text("keys")), keys);
   for (const [name,...items] of bindings) {
@@ -872,12 +919,14 @@ document.addEventListener("keydown",e => {
   if (e.key === "Escape") {
     if (e.target.matches("input") && e.target.value) return;
     if (!$("cover").hidden) closeRail();
+    else if (desk && onBoard) leaveDesk();
+    else if (desk) toggleBoard();
     else if (onBoard && finder) exitFind();
     else if (!onBoard && finder) toggleBoard();
     return;
   }
   if (e.target.matches("input,textarea,select")) return;
-  if (e.key === "/" && !$("search").parentElement.hidden) {
+  if (e.key === "/" && !$("search").parentElement.hidden && !(desk && onBoard)) {
     e.preventDefault();
     if (onBoard) $("boardSearch").focus();
     else setRail(true);
@@ -885,9 +934,25 @@ document.addEventListener("keydown",e => {
   }
   if (!view?.detail || !$("cover").hidden) return;
   const key=e.key.toLowerCase();
-  if (!e.repeat && key==="o") return toggleBoard();
+  if (!e.repeat && key==="o") return desk && onBoard ? leaveDesk() : toggleBoard();
+  if (!e.repeat && key==="i" && isLibrary() && !finder)
+    return desk ? onBoard ? leaveDesk() : toggleBoard() : showDesk();
+  if (desk && onBoard) {
+    if (key==="j" || key==="k") return moveCheck(key==="j" ? 1 : -1);
+    const focused=e.target.closest(".check-item");
+    const checkNow=key==="e" && desk.group==="pendingChecks";
+    const openNow=e.key==="Enter" && !e.target.closest("button:not(.check-item)");
+    if ((checkNow || openNow) && !e.repeat) {
+      // Tab can focus a different row without clicking or changing preview.
+      if (focused && focused.dataset.key!==desk.selected) chooseCheck(focused.dataset.key);
+      if (checkNow) return decideCheck("doneChecks");
+      e.preventDefault();
+      if (!$("checkGo").disabled) openCheck();
+      return;
+    }
+  }
   if (!e.repeat && key==="f") return startFind();
-  if (!e.repeat && key==="u" && isLive() && !finder) return openChange(changesLog.find(c=>!c.seen));
+  if (!e.repeat && key==="u" && isLive() && !finder) return openChange(changesLog.find(c=>!c.seen && view.rows.some(r=>r.key===c.key)));
   if (onBoard) return;
   if (!e.repeat && key==="c") return $("compare").click();
   if (!e.repeat && key==="m") return $("moments").click();
@@ -912,10 +977,12 @@ document.addEventListener("dragover",e => {
 document.addEventListener("dragleave",e => {if (!e.relatedTarget) $("drop").hidden=true;});
 document.addEventListener("drop",e=>{
   e.preventDefault();$("drop").hidden=true;
-  if (!$("dialog").open) importFile(e.dataTransfer.files[0]);
+  if (!$("dialog").open) openFiles(e.dataTransfer.files);
 });
 bindReview();
 bindCommands();
+bindDesk();
+bindLibrary();
 new ResizeObserver(renderGraph).observe($("graph"));
 translate();
 refreshChrome();
